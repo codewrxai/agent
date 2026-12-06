@@ -276,6 +276,47 @@ Channels are independent and combinable — `enableSkinArrayNormal()` (`tkNormal
 
 For VAT materials use the `enableVatSkinArray*()` variants instead: the layer is packed into the existing `g_vatAnim1.w` attribute (VAT instances are already at the vertex-buffer ceiling), and set per instance with `TOOLKIT.VertexAnimationController.SetAtlasCellIndex(mesh, index)`.
 
+### Model skins and variants — `TOOLKIT.TextureAtlasSkin`
+
+The authored way to give **any** model many looks, switched by index at runtime. Examples: a character's outfits or team kits, a creature's colour morphs, faction colours on armour, weapon and prop finishes, vehicle liveries, camo or wear. Put a `TextureAtlasSkin` on each renderer that changes, authored in Unity, and it builds the arrays above for you.
+
+**Authoring (Unity)**
+- One component **per renderer** that changes (a character's body, head and hair; a creature's body; a vehicle's body, chassis and each wheel). `skinnedParts` lists the submesh materials it switches. `albedoSlices` holds one texture per skin, and `normalSlices` / `metallicSlices` / `emissiveSlices` are optional and independent (emissive-only works for brake lights).
+- **Index n means the same look on every part.** Skin 2 on the body must belong with skin 2 on the head (or the wheels). Keep the slice lists in the same order on every component of one model.
+- Every slice of one channel must be **the same size** (they stack into one Texture2DArray). Slices use the model's own UVs as they are: a skin is a drop-in replacement for the base texture, never an atlas cell.
+- `textureData` is an optional manifest JSON (`{ count, skins: [{ index, name }] }`) that names the skins for menus. Without it the count comes from the slices.
+- `defaultIndex` is the skin a placed object starts at. A prefab that nests a shared model (one per player, team, faction or enemy type) can override `defaultIndex` and the slice lists on its own copy. Don't duplicate the model per skin.
+- **The Unity editor does not preview skins.** The editor shows the base material, and skins apply only in the browser, so check them there.
+
+**Runtime**
+```typescript
+// Switch every skinned part of one model: one call per component. Safe right after instantiation, before start().
+const skins: TOOLKIT.TextureAtlasSkin[] = TOOLKIT.SceneManager.FindAllScriptComponents<TOOLKIT.TextureAtlasSkin>(modelRoot, "TOOLKIT.TextureAtlasSkin", true);
+for (const skin of skins) skin.setSkinIndex(skinIndex);           // out-of-range values clamp with a warning
+const count: number = skins[0].skinCount();                        // valid at once; getSkinIndex() reads the current skin
+
+// Hold the splash until every slice array has uploaded (bounded, never hangs):
+await TOOLKIT.TextureAtlasSkin.WhenAllSkinsReady(scene);           // or OnAllSkinsReadyObservable / skin.onSkinsReadyObservable
+```
+
+**Shader Graph materials need one registration.** Plain URP/Lit and toolkit materials are skinned automatically. A transpiled graph writes its own surface colour after the skin, so tell the runtime which texture the graph samples as the base colour, once at startup and before the skinned prefabs start:
+
+```typescript
+TOOLKIT.TextureAtlasSkin.RegisterGraphChannels("OutfitLit", { albedo: "albedoSampler" });       // generated class name, no MY. prefix
+```
+
+The name is **the sampler identifier the generated fragment code samples, not the Unity reference name**. Read it from the generated class's `SgInfo.properties` map (`Materials/Generated/<Graph>.ts`). An ordinary property maps to its own uniform (`_PaintColor: "PaintColor"` → register `"PaintColor"`). A property that feeds the stock base-colour slot is aliased (`_BaseMap: "@albedo"`), and the shader samples Babylon's **`albedoSampler`**, so register `"albedoSampler"`. Registering `"_BaseMap"` fails silently: plain-Lit parts switch, graph parts stay on the base texture, and nothing is logged. To check it, after a switch the material's fragment source (`mesh.material.getEffect().fragmentSourceCode`) contains `tkGraphSkinSample_<name>`.
+
+**Making the skins** for any model is the `bt-atlas` skill (`skills-repository.md`). It outputs the slice sets and manifests for this component. Pick the mode by what the skin must do:
+
+| The skin is… | Use | Why |
+|---|---|---|
+| A repaint of the base texture: colourways, fabric or material swaps, skin tones, faces, hair, fur or scales, camo, rust and wear, patterns that need not line up with the shape | `bt-atlas` (default AI repaint) | An image model repaints the base inside the UV islands, so it is fast and keeps the original's detail. It has no idea where the islands sit in 3D |
+| A **graphic design that must line up with the shape**: team kits (hoops, sleeve bands, a crest, a number and name on the back), faction colours and armour trims, creature markings, vehicle liveries, stripes across seams, text, logos, emblems; anything that must sit at a real place, read the right way round, or match left/right | `bt-atlas --painter` | Paints on the 3D surface (Blender maps every texel to its 3D point; rigged models in their rest pose), so bands stay continuous across islands, text reads correctly on both sides, and one-sided art on mirrored (shared) UVs is refused instead of showing backwards |
+| Both | `--painter` for the design, with the base texture as its shading/detail layer | Painter keeps the base's shading under the new colours |
+
+Painter output is the same slice format (same size as the base, same UVs), so it drops straight into `albedoSlices`.
+
 ---
 
 ## Unity Shader Graphs — transpiled at export
@@ -402,6 +443,9 @@ MaterialPropertyBlocks are applied automatically per renderer (as clones named `
 - **Babylon's rough-IBL / irradiance mix is off** on every toolkit material (`mixIblRadianceWithIrradiance = false`) to
   match Unity; do not turn it back on.
 - **Performance:** check frame time on the heaviest scene after adding many graph materials.
+- **Skinning a graph material** (`TextureAtlasSkin.RegisterGraphChannels`) takes the sampled identifier from the class's
+  `SgInfo.properties`, not the Unity reference name. An `"@albedo"` alias is `"albedoSampler"`. See
+  [Model skins and variants](#model-skins-and-variants--toolkittextureatlasskin).
 
 ### Known limits — do not over-promise
 
