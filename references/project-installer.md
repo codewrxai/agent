@@ -50,7 +50,7 @@ Fetch the matching `.md` from the **Reference Index** below and **read it in ful
 Follow the fetched reference **verbatim** to clone the starter repo:
 
 - Platform 3 (Babylon Toolkit App Builder) clones **nothing** — that platform mounts the starter template before you run, and `git` is not available there. See `web-app-builder.md`.
-- Platforms 1–2, 4–5, 7 clone `StarterAssets.git`.
+- Platforms 1–2, 4–5, 7 clone `StarterAssets.git` (private to `codewrxai` — see *Babylon Toolkit Starter Repositories*).
 - Platform 6 (V0/Vercel) clones `VercelAssets.git`.
 
 ### Compliance checklist (tick mentally before you write any code)
@@ -197,9 +197,15 @@ import * as PROJECT from "@babylonjs-toolkit/next/project";
 
 ### Babylon Toolkit Starter Repositories (ES6)
 
-* **Default Starter Project**: `https://github.com/babylontoolkit/StarterAssets.git`
+* **Default Starter Project**: `https://github.com/codewrxai/StarterAssets.git`
 
-* **Next.js Starter Project**: `https://github.com/babylontoolkit/VercelAssets.git`
+* **Next.js Starter Project**: `https://github.com/codewrxai/VercelAssets.git`
+
+* **Every starter repository is private to the `codewrxai` organization** (AppTemplate, StarterAssets, VercelAssets,
+  ThreeTemplate, UnrealTemplate, UnityTemplate). The 3D App Builder creates a new project from them; after that, keep
+  working in the project it created, in any harness. A clone without access to the organization fails with *Repository
+  not found* — say so and point the user at the 3D App Builder for the initial project; never substitute another
+  starter or rebuild one from memory.
 
 #### IMPORTANT - GITHUB PROJECT CREATION AND CLONING RULES TO FOLLOW
 
