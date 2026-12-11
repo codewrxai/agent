@@ -30,9 +30,9 @@ them and never repeats them. What it adds is the web app, the bridge and the rul
 | Piece | Where | What it is |
 |---|---|---|
 | UnrealTemplate | `StarterProjects/UnrealTemplate` | The React web app: `UnrealSceneViewer` in `/play`, `FrameMessageBus`, the scene list, a mock game |
-| UnrealToolkit plugin | `UnrealToolkit/Plugins/UnrealToolkit` | Runtime module `UnrealToolkit`: the Blueprint and C++ message bus inside the game, its page shim, the optional intro shell |
-| Test project | `UnrealToolkit/TestProject` | A small C++ project with three test levels and an echo actor (`AWebMessageEchoActor`), used to test and package the bridge |
-| Tools | `UnrealToolkit/Tools/package-wasm.sh`, `UnrealToolkit/Tools/serve-export.sh` | The packaging and serving commands for the test project, repeatable |
+| UnrealToolkit plugin | `UnrealToolkit/Plugins/UnrealToolkit` in the public repo https://github.com/codewrxai/UnrealToolkit | Runtime module `UnrealToolkit`: the Blueprint and C++ message bus inside the game, its page shim, the optional intro shell |
+| Test project | `UnrealToolkit/TestProject` (same repo) | A small C++ project with three test levels and an echo actor (`AWebMessageEchoActor`), used to test and package the bridge |
+| Tools | `UnrealToolkit/Tools/build-level.sh` + `build_level.py`, `package-wasm.sh`, `serve-export.sh` (same repo) | Headless level building from a JSON scene file (any project), and the packaging and serving commands for the test project, repeatable |
 | Engine | UE 5.9 installed build (on this Mac `/Volumes/External/UnrealEngine/UE_5.9`) | `RunUAT.sh BuildCookRun -platform=Wasm`, `serve.py`, the Wasm docs and skills |
 
 ## 2. Create a project
@@ -71,13 +71,94 @@ testable anywhere. `/play?scene=/mock-game/index.html?nobridge=1` plays it as an
 
 ## 3. Add the plugin to an Unreal project
 
-1. Copy `UnrealToolkit/Plugins/UnrealToolkit` into `<Project>/Plugins/`, or point the `.uproject` at the
-   folder that holds it with `"AdditionalPluginDirectories": ["<path>"]` (as the test project does).
-2. Enable it in the `.uproject` (`{ "Name": "UnrealToolkit", "Enabled": true }`) and regenerate project files. C++
-   modules that call it add `"UnrealToolkit"` to their dependencies.
-3. Set **Project Settings → Plugins → Web Message Bus** (§6), at least `AllowedOrigins` for the web app's origin.
+The plugin is public: **https://github.com/codewrxai/UnrealToolkit**, folder `Plugins/UnrealToolkit` (UE 5.9 or newer,
+the first engine with the Wasm platform). When a user asks for the bridge, the companion plugin or "connect my Unreal
+game to the web app", **the agent installs it end to end** — download, enable, settings, build, test — and reports what
+it did. Never hand the user a list of files to copy. Run every command from the terminal; the editor never needs to
+open.
 
-An export packaged without the plugin still plays in UnrealTemplate (§10); it just has no bridge.
+1. **Find the project and the engine.** `<Project>` is the folder holding the `.uproject`. `UE_ROOT` comes from the
+   `.uproject`'s `EngineAssociation`: a version (`"5.9"`) is the launcher install (macOS `/Users/Shared/Epic Games/UE_5.9`,
+   Windows `C:\Program Files\Epic Games\UE_5.9`); a GUID is a source or custom build listed under `[Installations]` in
+   `~/Library/Application Support/Epic/UnrealEngine/Install.ini` (macOS) or in the registry key
+   `HKCU\Software\Epic Games\Unreal Engine\Builds` (Windows). No 5.9+ engine → stop and say so.
+
+   **Check that the engine has the Wasm target platform** before anything that packages. It is an optional component
+   (the launcher's `platform_Wasm` install option, like Android or iOS), and a launcher update can leave it
+   unselected — the engine then opens and builds the editor normally but cannot package for the web. It is installed
+   when `$UE_ROOT/Engine/Platforms/Wasm/Build/Tools/web/serve.py` and `$UE_ROOT/Engine/Platforms/Wasm/Docs/GettingStarted.md`
+   exist. When they do not, **warn the user** in one message and start no packaging job:
+
+   > ⚠️ Your Unreal Engine <version> does not have the **Wasm target platform** installed, so it cannot package web
+   > builds. Enable it in the Epic Games Launcher: **Unreal Engine → Library → <version> ▾ → Options → Target
+   > Platforms → tick Wasm → Apply**, and let the download finish. (A source build: build its Wasm platform.)
+
+   Editor work (levels, Blueprints, the plugin's tests) does not need it, so carry on with that and package once the
+   user has enabled it.
+2. **Download only the plugin folder** (no git needed; `tar` and `curl` ship with macOS and Windows 10+):
+
+   ```bash
+   mkdir -p "<Project>/Plugins"
+   curl -fsSL https://codeload.github.com/codewrxai/UnrealToolkit/tar.gz/refs/heads/main \
+     | tar -xz -C "<Project>/Plugins" --strip-components=2 UnrealToolkit-main/Plugins/UnrealToolkit
+   ```
+
+   It lands at `<Project>/Plugins/UnrealToolkit/UnrealToolkit.uplugin`. To pin a version, put a commit in place of
+   `refs/heads/main` (`git ls-remote https://github.com/codewrxai/UnrealToolkit.git HEAD` gives the latest) and the same
+   commit in place of `main` in the archive's folder name, `UnrealToolkit-<commit>/Plugins/UnrealToolkit`. If the folder already exists, compare its `VersionName` and replace
+   the whole folder only to upgrade — never merge two copies. Working on the plugin itself: clone the repository and point
+   the `.uproject` at it with `"AdditionalPluginDirectories": ["<path>/UnrealToolkit/Plugins"]` instead (as the test
+   project does).
+3. **Enable it in the `.uproject`** — a JSON edit that keeps every other entry:
+
+   ```bash
+   node -e '
+   const fs = require("fs");
+   const projectFile = process.argv[1];
+   const project = JSON.parse(fs.readFileSync(projectFile, "utf8"));
+   project.Plugins = project.Plugins ?? [];
+   const pluginEntry = project.Plugins.find((plugin) => plugin.Name === "UnrealToolkit");
+   if (pluginEntry) pluginEntry.Enabled = true;
+   else project.Plugins.push({ Name: "UnrealToolkit", Enabled: true });
+   fs.writeFileSync(projectFile, JSON.stringify(project, null, "\t") + "\n");
+   ' "<Project>/<Name>.uproject"
+   ```
+
+   C++ modules that call the bus add `"UnrealToolkit"` to `PublicDependencyModuleNames` in their `.Build.cs`.
+4. **Allow the web app's origins** in `<Project>/Config/DefaultGame.ini` (§6). Add the section once; each origin on its
+   own line and **quoted** — Unreal's ini parser cuts an unquoted value at `//`:
+
+   ```ini
+   [/Script/UnrealToolkit.WebMessageBusSettings]
+   +AllowedOrigins="http://localhost:5173"
+   +AllowedOrigins="https://<where the web app is deployed>"
+   ```
+
+   `http://localhost:5173` is UnrealTemplate's dev server; add every origin the app is served from. Never `*`.
+5. **Build the editor with the plugin.** A C++ project (it has a `Source/` folder) builds its editor target; a
+   Blueprint-only project builds the engine's editor target for the project, which compiles the plugin into
+   `<Project>/Plugins/UnrealToolkit/Binaries`:
+
+   ```bash
+   "$UE_ROOT/Engine/Build/BatchFiles/Mac/Build.sh" <Name>Editor Mac Development -Project="<absolute .uproject>" -WaitMutex   # C++ project
+   "$UE_ROOT/Engine/Build/BatchFiles/Mac/Build.sh" UnrealEditor Mac Development -Project="<absolute .uproject>" -WaitMutex  # Blueprint-only
+   ```
+
+   Windows: `Engine\Build\BatchFiles\Build.bat` with `Win64`; Linux: the same script under `BatchFiles/Linux` with `Linux`.
+6. **Prove it** with the plugin's own automation tests, headless:
+
+   ```bash
+   "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "<absolute .uproject>" \
+     -ExecCmds="Automation RunTests UnrealToolkit; Quit" -nullrhi -unattended -nosplash -ReportExportPath="<scratch folder>"
+   ```
+
+   Every `UnrealToolkit` test in `<scratch folder>/index.json` must report success.
+7. **Package and play** (§8): package for Wasm, serve it, point UnrealTemplate at it; the overlay's Ping answers once
+   the bridge is connected.
+
+Report the plugin version (or commit), the files changed (`<Project>/Plugins/UnrealToolkit/`, the `.uproject`,
+`Config/DefaultGame.ini`, any `.Build.cs`) and the test result. An export packaged without the plugin still plays in
+UnrealTemplate (§10); it just has no bridge.
 
 ## 4. The message contract and the handshake
 
@@ -243,7 +324,7 @@ arrive as numbers or `BigInt` and reads the heap through the module's current vi
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `AllowedOrigins` | empty | Origins of the pages allowed to embed the game, for example `+AllowedOrigins=http://localhost:5173`. Empty: only the game page's own origin. `*` allows any page and is **refused in Shipping builds**. An origin is `scheme://host[:port]`, no path |
+| `AllowedOrigins` | empty | Origins of the pages allowed to embed the game, for example `+AllowedOrigins="http://localhost:5173"` (quoted: unquoted, the value is cut at `//`). Empty: only the game page's own origin. `*` allows any page and is **refused in Shipping builds**. An origin is `scheme://host[:port]`, no path |
 | `RequestTimeoutSeconds` | 5 | How long **Request Message** waits before `On Timeout` |
 | `bForwardLoadEvents` | true | Forward `ue-progress` / `ue-ready` / `ue-exit` / `ue-error` to the host (§4) |
 | `bHandleOpenLevelRequests` | true | Open levels on `bridge:open-level` and post `bridge:level-changed` (§8) |
@@ -268,11 +349,69 @@ On a command line, `-ExecCmds` turns single quotes into double quotes:
 `-ExecCmds="WebMessageBus.Inject game:pause {'paused':true}"`. Test Blueprints this way before packaging; the plugin's
 automation tests run headless with `-ExecCmds="Automation RunTests UnrealToolkit; Quit"` (`UnrealToolkit/README.md`).
 
-## 8. Packaging, serving and multi-scene games
+## 8. Levels, packaging, serving and multi-scene games
+
+### Build a level headless
+
+An agent builds and edits levels with no editor window and no GPU: it writes a **scene file** (JSON) and runs
+`UnrealToolkit/Tools/build-level.sh`, which runs `UnrealToolkit/Tools/build_level.py` in `UnrealEditor-Cmd -run=pythonscript
+-nullrhi` (about 15 seconds). The tools are in the public repo; for another project copy `Tools/` from it and pass the
+project's `.uproject`. The project's editor modules must be compiled first (§3; a commandlet with stale modules exits).
+
+```bash
+sh UnrealToolkit/Tools/build-level.sh <abs>/scene.json [<abs>/<Project>.uproject]   # default: the test project
+```
+
+```json
+{
+  "level": "/Game/Maps/Lvl_Arena",
+  "materials": {
+    "Floor": { "color": [0.06, 0.07, 0.10], "roughness": 0.85 },
+    "Gold":  { "color": [1.0, 0.72, 0.25], "roughness": 0.3, "metallic": 1.0 }
+  },
+  "actors": [
+    { "type": "mesh", "name": "Floor", "mesh": "plane", "material": "Floor", "scale": [40, 40, 1] },
+    { "type": "mesh", "name": "Orb", "mesh": "sphere", "material": "Gold", "location": [0, 0, 350], "scale": 3 },
+    { "type": "sun", "name": "Sun", "rotation": [-40, 120, 0], "intensity": 7, "color": [1, 0.9, 0.8] },
+    { "type": "skyLight", "name": "SkyLight" },
+    { "type": "fog", "name": "Fog", "density": 0.035, "color": [0.25, 0.35, 0.6] },
+    { "type": "pointLight", "name": "Glow", "location": [0, 0, 650], "intensity": 8000, "radius": 1500 },
+    { "type": "camera", "name": "ViewCamera", "location": [-1800, -1400, 900], "rotation": [-18, 38, 0] },
+    { "type": "playerStart", "name": "PlayerStart", "location": [-1800, -1400, 700] },
+    { "type": "class", "name": "Echo", "class": "/Script/TestProject.WebMessageEchoActor", "location": [0, 0, 100] }
+  ]
+}
+```
+
+- **Units are Unreal's:** centimetres, Z up, `rotation` = `[pitch, yaw, roll]` in degrees, `scale` a number or
+  `[x, y, z]`. The basic shapes (`cube`, `sphere`, `cylinder`, `cone`, `plane`) are 1 m; any static mesh asset path works
+  too (`/Game/Props/SM_Crate.SM_Crate`).
+- **Materials** in `"materials"` become colour instances (`MI_<Level>_<Name>`, in `assetFolder`, default
+  `/Game/Levels/<Level>`) of one base material the tool creates once (`/Game/UnrealToolkit/Materials/M_ToolkitColor`:
+  Color, Roughness, Metallic). An actor's `material` may also be a material asset path.
+- **Types:** `mesh`, `sun`, `skyLight`, `fog`, `pointLight`, `spotLight` (`coneAngle`), `camera` (player 0 views through
+  it, no 16:9 letterbox; `fieldOfView`), `playerStart`, and `class` — any native (`/Script/Module.Class`) or Blueprint
+  (`/Game/…/BP_Name.BP_Name_C`) actor, with `properties` set by snake_case name.
+- **`"mode": "replace"`** (default) starts from an empty level, creating it if needed. **`"mode": "edit"`** keeps the
+  level's actors: an actor whose `name` matches an existing label replaces it, and `"remove": ["Label", …]` deletes
+  actors. Running the same scene file again gives the same level, so iterate by editing the file.
+- **Cooked by default:** the level is added to `MapsToCook` (`"cook": false` to skip), so the next package includes it.
+- **No SkyAtmosphere:** the web renderers draw it only through a sky mesh with an IsSky material and otherwise print an
+  on-screen warning. Height fog gives the sky its colour, and the sky light captures once at load.
+- **Result:** one `BUILDLEVEL ok …` line per material and actor, then `BUILDLEVEL DONE ok level=… total=<actors>`. The
+  script exits 0 only on `DONE ok`; on `BUILDLEVEL DONE failed: <reason>` nothing is saved. The full editor log is
+  `BUILD_LEVEL_LOG` (default a temporary file, path printed).
+- **Then:** package (below), serve, and open `…/index.html?args=/Game/Maps/Lvl_Arena`; capture it with `bt-cdp.mjs` and
+  judge it. For a level that needs more than the scene file covers (landscape, foliage, Blueprint graphs, sequences),
+  write an editor Python script in the same style (`unreal.EditorActorSubsystem`, `unreal.LevelEditorSubsystem`,
+  `unreal.EditorAssetLibrary`) and run it with the same `UnrealEditor-Cmd … -run=pythonscript -script=<abs>.py
+  -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities -unattended -nosplash -nullrhi` command.
+  `UnrealToolkit/TestProject/Scripts/build_test_levels.py` is a worked example.
 
 ### Package
 
-Packaging is the engine's recipe (`Engine/Platforms/Wasm/Docs/GettingStarted.md`): a C++ project, emscripten from the
+Packaging is the engine's recipe (`Engine/Platforms/Wasm/Docs/GettingStarted.md`): a C++ project, the engine's Wasm
+target platform installed (§3 step 1 — warn the user with the launcher fix when it is missing), emscripten from the
 engine's SDK check (`RunUAT.sh Turnkey -command=VerifySdk -platform=Wasm`), then:
 
 ```bash
@@ -405,8 +544,12 @@ without them.
 ## 14. Checklist
 
 - [ ] The project is Unreal Engine WASM (§ markers above) and the export is packaged for the Wasm platform.
-- [ ] The `UnrealToolkit` plugin is enabled and `AllowedOrigins` names the web app's origin (never `*` in Shipping).
+- [ ] The `UnrealToolkit` plugin was installed by the agent from https://github.com/codewrxai/UnrealToolkit (§3), is
+      enabled, builds, and its automation tests pass; `AllowedOrigins` names the web app's origins, quoted (never `*` in
+      Shipping).
 - [ ] The export is served in place with the §9 headers — never copied into the web app.
+- [ ] Levels are built or edited headless from a scene file (`build-level.sh`, §8) and checked in the browser after
+      packaging, never by asking the user to open the editor.
 - [ ] Every level the game opens is in `MapsToCook`; scene URLs are `…/index.html?args=/Game/<level>`.
 - [ ] React and the game talk only through `GameManager.EventBus` (`OnMessage`, `PostMessage`, `Request`) and the
       Blueprint nodes; the page never calls a Blueprint function by name.

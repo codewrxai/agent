@@ -43,9 +43,9 @@ this; never add `com.codewrx.webmessagebus` to it, and never run the Babylon Too
 | Piece | Where | What it is |
 |---|---|---|
 | UnityTemplate | `StarterProjects/UnityTemplate` | The React web app: `UnitySceneViewer` in `/play`, `FrameMessageBus`, the scene list, a mock game |
-| The package | `UnityToolkit/Packages/com.codewrx.webmessagebus` | Runtime assembly `Codewrx.WebMessageBus`, namespace `Codewrx.Messaging`: the C# bus, its WebGL page script, the `CodewrxBridge` WebGL template, Play Mode tests |
-| Test project | `UnityToolkit/TestProject` | A Unity 6 (6000.6.6f1, URP) project referencing the package by path, with three test scenes and an echo behaviour |
-| Tools | `UnityToolkit/Tools/build-webgl.sh`, `UnityToolkit/Tools/serve-export.mjs` | The development WebGL build and a static server for it |
+| The package | `UnityToolkit/Packages/com.codewrx.webmessagebus` in the public repo https://github.com/codewrxai/UnityToolkit | Runtime assembly `Codewrx.WebMessageBus`, namespace `Codewrx.Messaging`: the C# bus, its WebGL page script, the `CodewrxBridge` WebGL template, Play Mode tests |
+| Test project | `UnityToolkit/TestProject` (same repo) | A Unity 6 (6000.6.6f1, URP) project referencing the package by path, with three test scenes and an echo behaviour |
+| Tools | `UnityToolkit/Tools/build-webgl.sh`, `UnityToolkit/Tools/serve-export.mjs` (same repo) | The development WebGL build and a static server for it |
 | Build output | `UnityToolkit/Export` | Generated; never inside a starter template |
 
 ## 3. Create a project
@@ -84,27 +84,79 @@ bridge.
 
 ## 4. Add the package to a Unity project
 
-Unity 6 (`6000.0` or newer); it depends on `com.unity.nuget.newtonsoft-json`.
+The package is public: **https://github.com/codewrxai/UnityToolkit**, folder `UnityToolkit/Packages/com.codewrx.webmessagebus`
+(Unity 6, `6000.0` or newer; it depends on `com.unity.nuget.newtonsoft-json`, which the Package Manager adds by
+itself). When a user asks for the bridge, the companion package or "connect my Unity game to the web app", **the agent
+installs it end to end** — package, page template, settings, scene list — and reports what it did. Never hand the user
+a list of steps for the editor. Every step runs from the terminal (`unity-cli-reference.md`).
 
-1. Reference it in `Packages/manifest.json` (by path, or from wherever you host it):
+1. **Check the project.** `<Project>/ProjectSettings/ProjectVersion.txt` must say `m_EditorVersion: 6000.` or newer, and
+   that editor needs the Web Build Support module (`unity install-modules --editor-version <version> -m webgl`). Unity's
+   Package Manager fetches a git URL with `git`, so `git` must be on `PATH`. A project that holds
+   `com.babylontoolkit.editor` is the BabylonJS game platform's asset editor (§1) — never add this package to it.
+2. **Add the package** to `<Project>/Packages/manifest.json`, pinned to a commit (`git ls-remote
+   https://github.com/codewrxai/UnityToolkit.git HEAD` gives the latest):
 
-   ```json
-   "com.codewrx.webmessagebus": "file:<path-to>/UnityToolkit/Packages/com.codewrx.webmessagebus"
+   ```bash
+   node -e '
+   const fs = require("fs");
+   const manifestFile = process.argv[1];
+   const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+   manifest.dependencies["com.codewrx.webmessagebus"] = process.argv[2];
+   fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
+   ' "<Project>/Packages/manifest.json" \
+     "https://github.com/codewrxai/UnityToolkit.git?path=Packages/com.codewrx.webmessagebus#<commit>"
    ```
 
-2. Install the page template: **Tools ▸ Codewrx ▸ Install WebGL Template**, or from the terminal
+   Working on the package itself: clone the repository and reference it by path instead,
+   `"file:<path-to>/UnityToolkit/Packages/com.codewrx.webmessagebus"`.
+3. **Install the page template.** The first editor run also resolves the package:
 
    ```bash
    unity run <project> -- -executeMethod Codewrx.Messaging.Editor.WebGLTemplateInstaller.Install
    ```
 
-   It copies the package's `WebGLTemplates~/CodewrxBridge` into the project's `Assets/WebGLTemplates/` and selects
-   `PROJECT:CodewrxBridge` in Player Settings.
-3. Create the settings asset at `Assets/Resources/WebMessageBusSettings.asset` (§6), at least `AllowedOrigins` for the
-   web app's origin.
-4. Put every scene the game may open in the build's scene list.
+   It copies the package's `WebGLTemplates~/CodewrxBridge` into `Assets/WebGLTemplates/CodewrxBridge/` and selects it
+   (`webGLTemplate: PROJECT:CodewrxBridge` in `ProjectSettings/ProjectSettings.asset`); the log says
+   `[WebMessageBus] Installed the CodewrxBridge WebGL template`. Check the log for compile errors as well as the exit
+   code. (In the editor the same command is **Tools ▸ Codewrx ▸ Install WebGL Template**.)
+4. **Write the settings asset** with the web app's origins (§6). The package has no command for it, so write the file;
+   the script reference is the package's fixed `WebMessageBusSettings` script GUID, and Unity imports the file (and
+   makes its `.meta`) on its next run. Create `<Project>/Assets/Resources/WebMessageBusSettings.asset`:
 
-A build made without the package still plays in UnityTemplate (§10); it just has no bridge.
+   ```yaml
+   %YAML 1.1
+   %TAG !u! tag:unity3d.com,2011:
+   --- !u!114 &11400000
+   MonoBehaviour:
+     m_ObjectHideFlags: 0
+     m_CorrespondingSourceObject: {fileID: 0}
+     m_PrefabInstance: {fileID: 0}
+     m_PrefabAsset: {fileID: 0}
+     m_GameObject: {fileID: 0}
+     m_Enabled: 1
+     m_EditorHideFlags: 0
+     m_Script: {fileID: 11500000, guid: ef8caa06a88c644bbaee714da5983639, type: 3}
+     m_Name: WebMessageBusSettings
+     m_EditorClassIdentifier: Codewrx.WebMessageBus::Codewrx.Messaging.WebMessageBusSettings
+     AllowedOrigins:
+     - http://localhost:5173
+     - https://<where the web app is deployed>
+     RequestTimeoutSeconds: 5
+     ForwardLoadEvents: 1
+     HandleOpenLevelRequests: 1
+     LogLoopbackTraffic: 1
+   ```
+
+   `http://localhost:5173` is UnityTemplate's dev server; list every origin the app is served from. Never `*`. If the
+   asset already exists, add the missing origins and leave the rest.
+5. **Put every scene the game may open in the build's scene list** (§9).
+6. **Build and play** (§8): build the WebGL player, serve it, point UnityTemplate at it; the splash follows the
+   player's loading and the overlay's Ping answers once the bridge is connected.
+
+Report the package commit, the files changed (`Packages/manifest.json`, `Packages/packages-lock.json`,
+`Assets/WebGLTemplates/CodewrxBridge/`, `Assets/Resources/WebMessageBusSettings.asset`, `ProjectSettings/`) and what the
+live check showed. A build made without the package still plays in UnityTemplate (§10); it just has no bridge.
 
 ## 5. The message contract and the C# API
 
@@ -404,7 +456,8 @@ Settings are never changed.
 
 - [ ] This is the Unity WebGL game platform (`src/unity/`, `com.codewrx.webmessagebus`), not a Babylon Toolkit exporter
       project — the BabylonJS game platform never builds a Unity player.
-- [ ] The `CodewrxBridge` WebGL template is selected and `AllowedOrigins` names the web app's origin (never `*` in a
+- [ ] The package was installed by the agent from https://github.com/codewrxai/UnityToolkit, pinned to a commit (§4);
+      the `CodewrxBridge` WebGL template is selected and `AllowedOrigins` names the web app's origins (never `*` in a
       release player).
 - [ ] The build is served in place with the §8 headers — never copied into the web app.
 - [ ] Every scene the game opens is in the build's scene list; scene URLs are `…/index.html?scene=<SceneName>`.
