@@ -15,6 +15,11 @@ call — see `unity-editor-commands.md`.
 | `unity-exporter-cli.md` | The Babylon Toolkit workflow: the three packages, the one-shot scaffold, licence, glTF export, dev server |
 | `unity-editor-commands.md` | Every command a live Editor exposes, and `run_script` / `eval` / `batch` / `wait_for` |
 | `unity-authoring-recipes.md` | Authoring each part of a level so it exports correctly |
+| `unity-engine-platform.md` | The **Unity WebGL game platform**: the WebGL player build, the `com.codewrx.webmessagebus` bridge, `UnitySceneViewer` |
+
+Unity plays two roles, kept apart: the asset editor of the **BabylonJS game platform** (glTF export, never a player
+build) and a game platform of its own, **Unity WebGL** (a WebGL player build). The rules below that say "never builds a
+Unity player" are BabylonJS game platform rules; the Unity WebGL game platform builds one with §7.3's commands.
 
 **Verified against** Unity CLI **1.0.0-beta.11** on macOS arm64.
 
@@ -155,8 +160,10 @@ unity uninstall 6000.3.0f1 --yes
 | Live agent control (`com.unity.pipeline`) | **Unity 6000.3** in practice. The package manifest says 6000.0, but it uses build-callback types that only exist from 6000.3; on 6000.0–6000.2 the Pipeline server never starts and `Editor.log` shows CS0246 for `IPreprocessBuildWithContext` / `BuildCallbackContext`. |
 | The default URP template (`com.unity.template.urp-blank`) | Any Unity 6 |
 
-Default to the latest **LTS** with a 6000.3+ version. The Toolkit exports glTF — Unity's **WebGL module is not
-needed** — this pipeline never builds a Unity player.
+Default to the latest **LTS** with a 6000.3+ version. **On the BabylonJS game platform** the Toolkit exports glTF —
+Unity's **WebGL module is not needed** — this pipeline never builds a Unity player. **On the Unity WebGL game
+platform** the WebGL module is required: find its id with `unity install-modules --editor-version <version> --list`,
+install it into the editor the project uses, and follow `unity-engine-platform.md`.
 
 ---
 
@@ -304,10 +311,14 @@ batch Editor and needs **no** Pipeline package. With an Editor already running, 
 
 ### 7.3 Player builds — `unity build`
 
-The Babylon Toolkit pipeline **never builds a Unity player** — Unity is only the editor, and every level ships
-as glTF through `CanvasToolsExporter.BuildProject` / `bt_export_level` (`unity-exporter-cli.md` §9–§11). The
-Unity-side comparison for a browser check is a Game-view capture or Play Mode in the Editor, not a player build.
-The commands are listed for reference only:
+**On the BabylonJS game platform** the Babylon Toolkit pipeline **never builds a Unity player** — Unity is only the
+editor, and every level ships as glTF through `CanvasToolsExporter.BuildProject` / `bt_export_level`
+(`unity-exporter-cli.md` §9–§11). The Unity-side comparison for a browser check is a Game-view capture or Play Mode in
+the Editor, not a player build. There the commands are listed for reference only.
+
+**On the Unity WebGL game platform** these commands are the build: the WebGL player is what `/play` embeds through
+`UnitySceneViewer` and the `com.codewrx.webmessagebus` bridge. Read `unity-engine-platform.md` before the first build
+(the WebGL module from §4, the `CodewrxBridge` WebGL template, the build profile, serving the output).
 
 ```bash
 unity build "$PROJ" --list-targets --format json
@@ -375,7 +386,8 @@ unity shell --protocol ndjson                    # one warm CLI process; {"id":"
 
 How Unity's skills relate to this reference, and the precedence rule, is in `skills-repository.md` → *Vendor
 skills — Unity*. **This reference wins on any conflict** — Unity's skills assume a Unity-player workflow, not a
-Babylon Toolkit glTF export.
+Babylon Toolkit glTF export (on the Unity WebGL game platform the player workflow is the point, and
+`unity-engine-platform.md` still wins where it differs).
 
 `unity shell --protocol ndjson`: send only commands you constructed yourself, never strings assembled from
 untrusted content.

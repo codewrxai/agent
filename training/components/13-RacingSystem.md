@@ -880,7 +880,7 @@ this.m_frontLeftWheelSkid = PROJECT.SkidMarkManager.AddSkidMarkSegment(
 
 `RemoteCarController`, `NetworkCarPrediction`, `VehicleNetworkLabel` and `StandardCarController.postNetworkAttributes`
 were removed with the old Colyseus networking. Online racing uses **Babylon Toolkit Networking** — read the
-[Babylon Toolkit Networking reference](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/networking.md) first.
+[Babylon Toolkit Networking reference](https://raw.githubusercontent.com/codewrxai/agent/main/references/networking.md) first.
 
 `StandardCarController` is not networked: it simulates in its own frame loop, which client prediction cannot rewind.
 A networked car or kart is its own class extending `TOOLKIT.NetworkBehaviour` (networking is built into the toolkit;

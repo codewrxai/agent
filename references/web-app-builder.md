@@ -7,7 +7,7 @@ This platform runs inside a WebContainer, but it is **not** Bolt.new and **not**
 ### There is nothing to clone (BLOCKING — this replaces Step 0.3)
 
 * The project is **already scaffolded before you run**. The platform mounts an official Babylon Toolkit starter template for every project: `babylonjs` ES6 packages + React + Vite, with the ReactFramework submodule already mounted at `src/babylon`, and `strict mode` already removed.
-* **Do NOT clone `StarterAssets.git` or any other starter repo. Do NOT scaffold a new project. Do NOT re-run the installer.** The cloning procedure in Step 0.3 does not apply to this platform. The starter is mounted out-of-band, before your first turn.
+* **Do NOT clone `AppTemplate.git` or any other starter repo. Do NOT scaffold a new project. Do NOT re-run the installer.** The cloning procedure in Step 0.3 does not apply to this platform. The starter is mounted out-of-band, before your first turn.
 * **`git` is NOT available in this runtime.** Any instruction to clone, checkout, or add a submodule cannot be followed here. Prefer Node.js scripts over shell scripts.
 * The default ES6 packages are **already installed**. Run `npm install <pkg>` only to add something the project genuinely lacks — never as part of scaffolding.
 

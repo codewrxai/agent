@@ -243,7 +243,7 @@ enum AvatarIKHint { LeftKnee = 0, RightKnee = 1, LeftElbow = 2, RightElbow = 3 }
 enum HumanBodyBones { Hips = 0, LeftUpperLeg, RightUpperLeg, … }   // Unity's order and values
 ```
 
-Full Animator API: [03-Animator.md](https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/03-Animator.md).
+Full Animator API: [03-Animator.md](https://raw.githubusercontent.com/codewrxai/agent/main/training/components/03-Animator.md).
 
 ---
 
@@ -582,4 +582,4 @@ interface IAnimatorRootMotionReceiver { applyAnimatorRootMotion(deltaPosition: B
 interface IAnimatorClipOverrideData { originalClipKey: string; overrideClipKey: string | null; }
 ```
 
-Details and examples: [03-Animator.md](https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/03-Animator.md) §13.
+Details and examples: [03-Animator.md](https://raw.githubusercontent.com/codewrxai/agent/main/training/components/03-Animator.md) §13.

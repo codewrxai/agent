@@ -351,7 +351,7 @@ unity command set_lighting_settings --project-path "$PROJ" --dry_run true \
   --settings '{"bakedGI":true,"realtimeGI":false,"lightmapper":"ProgressiveGPU","bounces":2,"lightmapResolution":20,"directionalMode":"CombinedDirectional","maxLightmapSize":2048}'
 # review applied[] / unknown[], then run again without --dry_run
 unity command bake_lighting --project-path "$PROJ"
-WAIT="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep
+WAIT="https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep
 node "$WAIT" cmd "unity command lighting_bake_status --project-path \"$PROJ\" --result-only 2>/dev/null" \
   --match completed --fail failed --running 'baking|running|in_progress' --stopped idle --interval 5 --timeout 900 || exit 1
 unity command save_scene --project-path "$PROJ"

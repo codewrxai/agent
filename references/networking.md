@@ -65,7 +65,7 @@ networking runs at the same frame time and renders pixel-identical to the runtim
 | Part | Where | What it does |
 |---|---|---|
 | Runtime | `TOOLKIT.*`, built into the toolkit runtime (UMD: `babylon.toolkit.js`; ESM: `@babylonjs-toolkit/next`; source `APP/src/pro/Networking`) | Runner, tick loop, state, prediction, interpolation, RPCs, lag compensation, scenes, host migration |
-| Session server | `@babylonjs-toolkit/server` — the Babylon Game Server (CLI `babylon-game-server`, image `ghcr.io/mackeyk24/babylon-game-server`; Colyseus 0.18.9, Node ≥ 22) | Rooms `fusion_session` (one per session name) and `fusion_lobby`; relay, Shared-mode store, host election, dedicated Server mode; opt-in TLS, auth and UDP |
+| Session server | `@codewrx/web-game-server` — the Web Game Server (CLI `web-game-server`, image `ghcr.io/mackeyk24/web-game-server`; Colyseus 0.18.9, Node ≥ 22) | Rooms `fusion_session` (one per session name) and `fusion_lobby`; relay, Shared-mode store, host election, dedicated Server mode; opt-in TLS, auth and UDP |
 | Browser client | `@colyseus/sdk` 0.18.5 | Never bundled by the toolkit: the exporter adds it to exported pages, ESM hosts import it (§4) |
 | Unity authoring | Built-in exporter components in `CanvasTools.dll` (Add Component → **Babylon Toolkit → Content Components → Network**); no kit folder to import | `NetworkSettings`, `NetworkObject`, `NetworkTransform`, `NetworkRigidbody`, `NetworkMecanimAnimator`, `HitboxRoot`, `Hitbox` |
 | Exporter option | **Babylon Toolkit Networking** (`NetworkLibrary`) | Adds the Colyseus client script to exported pages |
@@ -183,17 +183,17 @@ Rules:
 
 ### 4.3 The session server
 
-The server is the Babylon Game Server, `@babylonjs-toolkit/server` (Node ≥ 22), on npm and as a Docker image once
+The server is the Web Game Server, `@codewrx/web-game-server` (Node ≥ 22), on npm and as a Docker image once
 published. It loads the toolkit's UMD runtime and takes the `TOOLKIT.*` networking classes from it, so its session
 rules and its dedicated runner are the same code as the browser's. It holds no game code: never write a session server — run this one.
 
 ```bash
-npx @babylonjs-toolkit/server                              # Babylon Game Server <version> listening on ws://localhost:2567
-docker run -p 2567:2567 ghcr.io/mackeyk24/babylon-game-server
-npx babylon-game-server init                               # config file, .env.example, Dockerfile, deployment recipes
+npx @codewrx/web-game-server                              # Web Game Server <version> listening on ws://localhost:2567
+docker run -p 2567:2567 ghcr.io/mackeyk24/web-game-server
+npx web-game-server init                               # config file, .env.example, Dockerfile, deployment recipes
 ```
 
-Settings come from flags > `GAME_SERVER_*` environment variables > `babylon-game-server.config.(mjs|js|json)` >
+Settings come from flags > `GAME_SERVER_*` environment variables > `web-game-server.config.(mjs|js|json)` >
 defaults; the package README lists every option. Three are opt-in and **off by default**:
 
 - **TLS** — `--tls` with `--tls-cert-file`/`--tls-key-file` (reloaded on renewal), PEM text in
@@ -619,7 +619,7 @@ Dedicated scenes are allow-listed in the server config file; only their `sceneRo
 ever loaded:
 
 ```js
-// babylon-game-server.config.mjs
+// web-game-server.config.mjs
 export default {
     dedicated: {
         scenes: [{ name: "arena", sceneRoot: "https://cdn.example.com/arena/", sceneFile: "Level01.gltf", projectScripts: [], maxPlayers: 8, onDemand: true, idleSeconds: 60 }],
@@ -639,7 +639,7 @@ export default {
 one scene plus one boot entry:
 
 ```bash
-npx babylon-game-server --dedicated arena \
+npx web-game-server --dedicated arena \
   --scene-root https://localhost:4444/scenes/ \
   --scene Level01.gltf
 ```
@@ -742,7 +742,7 @@ private async restartAfterHostMigration(oldRunner: NetworkRunner, token: HostMig
 
 | Original API feature | Instead |
 |---|---|
-| Photon Cloud: regions, NAT punch-through, cloud connection, `CustomPhotonAppSettings` | The Babylon Game Server (`serverUrl`); every peer is relayed |
+| Photon Cloud: regions, NAT punch-through, cloud connection, `CustomPhotonAppSettings` | The Web Game Server (`serverUrl`); every peer is relayed |
 | Several runners in one page (`PeerMode.Multiple`) | One runner per page; `LoopbackHub` in tests |
 | Area-of-interest cell grid, gizmos | Radius areas (`addPlayerAreaOfInterest`) |
 | Capsule hitboxes, BVH tuning | Box and sphere hitboxes; `broadRadius` broad phase |
@@ -750,7 +750,7 @@ private async restartAfterHostMigration(oldRunner: NetworkRunner, token: HostMig
 | Send priorities, `SessionInfo.UpdateCustomProperties`, runner singletons, `SinglePlayerPause` | Every relevant changed object is sent each snapshot; set properties at `startGame`; plain fields or a scene `ScriptComponent` |
 | Addressable scenes | `NetworkSettings.sceneFiles` glTF files |
 | `[Networked]` / `[Rpc]` attributes, the weaver | `getNetworkedProperties()` / `getRpcDefinitions()` |
-| Photon leaderboards (none in Photon; PlayFab) | `TOOLKIT.LeaderboardClient` and the Babylon Game Server's leaderboards (§16) |
+| Photon leaderboards (none in Photon; PlayFab) | `TOOLKIT.LeaderboardClient` and the Web Game Server's leaderboards (§16) |
 
 Known gaps: host migration has no timeout (if the elected host never rejoins, the room waits); at 150 ms a client's
 own vehicle can jolt for a few frames during a collision before both screens agree; the stats overlay over-counts
@@ -806,7 +806,7 @@ Exact signatures for every class are in the toolkit typings (ESM `@babylonjs-too
 
 ## 16. Leaderboards
 
-The Babylon Game Server ranks scores itself: boards, seasons, trust levels, abuse limits, an admin console page and
+The Web Game Server ranks scores itself: boards, seasons, trust levels, abuse limits, an admin console page and
 backups, on by default, with no game code on the server. Boards come from a definitions file committed beside the
 server config (`leaderboards: { definitionsFile: "./leaderboards.json" }`, format in the server README, "The definitions
 file") or from the console; clients never create boards. Scores are integers (times in milliseconds), and each board

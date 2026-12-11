@@ -1,6 +1,6 @@
 ## Unity Exporter — Licensing
 
-> Section numbers (§N) refer to [`unity-exporter-cli.md`](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-exporter-cli.md) unless the section is in this document.
+> Section numbers (§N) refer to [`unity-exporter-cli.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-cli.md) unless the section is in this document.
 
 ### ⚠️ The Babylon Toolkit licence decides whether your export is interactive at all
 

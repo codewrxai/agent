@@ -2,14 +2,18 @@
 
 **IMPORTANT. THIS DOCUMENT PROVIDES CRUCIAL PROJECT INSTALLATION INFORMATION. READ TO THE END BEFORE TAKING ANY ACTION.**
 
-Your goal is to set up and install Babylon Toolkit workspace projects.
+Your goal is to set up and install multi-platform workspace projects: a React web app whose `/play` route renders one of
+four **game platforms** — BabylonJS (the default, with the Babylon Toolkit runtime and Unity exporter), ThreeJS,
+Unreal Engine WASM or Unity WebGL. "Platform" in this document means the AI **host** platform (Step 0.1); "game
+platform" means what renders in `/play` (`reference.md` → *Which game platform is this project*). Pick the starter for
+the game platform from **Starter Repositories by Game Platform** below.
 
 ## Global Rules (apply to every platform)
 
 - Prefer **TypeScript** over JavaScript.
 - Prefer **WebGPU** over WebGL.
 - Note the project architecture: **ES6** or **UMD**.
-- Always use the **ES6** versions of BabylonJS, Babylon Toolkit, the Babylon Toolkit React Framework, and the Babylon Toolkit Starter Projects, unless the user explicitly asks for UMD.
+- On the BabylonJS game platform, always use the **ES6** versions of BabylonJS, Babylon Toolkit, the Babylon Toolkit React Framework, and the Babylon Toolkit Starter Projects, unless the user explicitly asks for UMD.
 
 ---
 
@@ -23,13 +27,8 @@ Run the **Platform Detection Table** below. Match on **any one** signal in the r
 
 | # | Platform           | Detection signals (any one is sufficient)                                                                                                        | Reference doc (filename)   |
 |---|--------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------|
-| 1 | **Lovable**        | System prompt identifies you as "Lovable"; tool names like `code--exec`, `code--view`, `lovable-*`; host `lovable.dev` / `lovable.app`; `.lovable/` directory in project | `lovable.md`               |
-| 2 | **Replit**         | `REPL_ID`, `REPL_SLUG`, or `REPLIT_*` env vars; `.replit` or `replit.nix` file; system prompt mentions "Replit Agent" / "Replit Assistant"        | `web-app-replit.md`        |
-| 3 | **Babylon Toolkit App Builder** | System prompt identifies you as the build agent for a hosted Babylon Toolkit game builder (it contains a "Platform Identity & Knowledge Protocol" section); host `app.babylontoolkit.com`; the project is already mounted with `src/babylon/system/` and `src/scripts/`; you have NO fetch/WebFetch tool and no network | `web-app-builder.md` |
-| 4 | **Bolt.new**       | Running in a StackBlitz WebContainer; host `bolt.new`; system prompt identifies you as "Bolt"                                                     | `web-app-bolt.md`          |
-| 5 | **Wix Base44**     | System prompt identifies you as "Base44"; host `base44.app` / `base44.com`; Wix Base44 runtime tooling                                            | `web-app-base44.md`        |
-| 6 | **V0 (Vercel)**    | System prompt identifies you as "v0" / "Vercel v0"; host `v0.dev` / `v0.app`; Vercel-specific tool surface                                        | `vercel-app-builder.md`    |
-| 7 | **Generic**        | Any other AI app-building platform not matched by rows 1–6 above                                                                                  | `web-app-generic.md`       |
+| 1 | **Babylon Toolkit App Builder** | System prompt identifies you as the build agent for a hosted Babylon Toolkit game builder (it contains a "Platform Identity & Knowledge Protocol" section); host `app.babylontoolkit.com`; the project is already mounted with `src/babylon/system/` and `src/scripts/`; you have NO fetch/WebFetch tool and no network | `web-app-builder.md` |
+| 2 | **Generic Web Application** | Any other AI app-building platform not matched by rows 1–6 above                                                                                  | `web-app-generic.md`       |
 
 **Ambiguity rules — fail closed:**
 
@@ -50,8 +49,8 @@ Fetch the matching `.md` from the **Reference Index** below and **read it in ful
 Follow the fetched reference **verbatim** to clone the starter repo:
 
 - Platform 3 (Babylon Toolkit App Builder) clones **nothing** — that platform mounts the starter template before you run, and `git` is not available there. See `web-app-builder.md`.
-- Platforms 1–2, 4–5, 7 clone `StarterAssets.git` (private to `codewrxai` — see *Babylon Toolkit Starter Repositories*).
-- Platform 6 (V0/Vercel) clones `VercelAssets.git`.
+- Platforms 1–2, 4–7 clone the starter for the project's game platform — `AppTemplate.git` unless another game
+  platform is named (private to `codewrxai` — see *Starter Repositories by Game Platform*).
 
 ### Compliance checklist (tick mentally before you write any code)
 
@@ -69,13 +68,13 @@ If any box is unchecked, go back to Step 0.1.
 Always fetch from these URLs — do not rely on cached copies.
 
 - **React Framework Reference** (read for any React-based project, in addition to the platform doc):
-  `https://raw.githubusercontent.com/babylontoolkit/agent/main/references/react-framework.md`
-- **Lovable** → `https://raw.githubusercontent.com/babylontoolkit/agent/main/references/lovable.md`
-- **Replit** → `https://raw.githubusercontent.com/babylontoolkit/agent/main/references/web-app-replit.md`
-- **Bolt.new** → `https://raw.githubusercontent.com/babylontoolkit/agent/main/references/web-app-bolt.md`
-- **Wix Base44** → `https://raw.githubusercontent.com/babylontoolkit/agent/main/references/web-app-base44.md`
-- **V0 (Vercel)** → `https://raw.githubusercontent.com/babylontoolkit/agent/main/references/vercel-app-builder.md`
-- **Generic** → `https://raw.githubusercontent.com/babylontoolkit/agent/main/references/web-app-generic.md`
+  `https://raw.githubusercontent.com/codewrxai/agent/main/references/react-framework.md`
+- **Lovable** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/lovable.md`
+- **Replit** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/web-app-replit.md`
+- **Bolt.new** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/web-app-bolt.md`
+- **Wix Base44** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/web-app-base44.md`
+- **V0 (Vercel)** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/vercel-app-builder.md`
+- **Generic** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/web-app-generic.md`
 
 
 ## 📦 External Dependencies
@@ -197,15 +196,38 @@ import * as PROJECT from "@babylonjs-toolkit/next/project";
 
 ### Babylon Toolkit Starter Repositories (ES6)
 
-* **Default Starter Project**: `https://github.com/codewrxai/StarterAssets.git`
+* **Default Starter Project**: `https://github.com/codewrxai/AppTemplate.git` (the BabylonJS starter). The other
+  three game platforms have their own starters, below.
 
-* **Next.js Starter Project**: `https://github.com/codewrxai/VercelAssets.git`
+### Starter Repositories by Game Platform
 
-* **Every starter repository is private to the `codewrxai` organization** (AppTemplate, StarterAssets, VercelAssets,
-  ThreeTemplate, UnrealTemplate, UnityTemplate). The 3D App Builder creates a new project from them; after that, keep
+Every starter is the same React web app — landing page, splash, menus, `CustomOverlay`, the `/play` route and the
+EventBus message contract — and differs only in the viewer that renders `/play`. Pick one by the game platform the
+project is (`reference.md` → *Which game platform is this project*); a request that names no game platform takes the
+BabylonJS starter, exactly as before.
+
+| Game platform | Starter | Viewer in `/play` | Pick it when |
+|---|---|---|---|
+| **BabylonJS** (default) | `AppTemplate` (`StarterProjects/AppTemplate`, `https://github.com/codewrxai/AppTemplate.git`) | `BabylonSceneViewer` (`src/babylon/system/babylon.tsx`) | Nothing names another game platform; a Unity project with the Babylon Toolkit exporter supplies the levels |
+| **ThreeJS** | `ThreeTemplate` (`StarterProjects/ThreeTemplate`) | `ThreeSceneViewer` (`src/three/system/three.tsx`) | The game scene is a GLB built in Blender; the words ThreeJS / threejs / R3F |
+| **Unreal Engine WASM** | `UnrealTemplate` (`StarterProjects/UnrealTemplate`) | `UnrealSceneViewer` (`src/unreal/system/unreal.tsx`), the Wasm export in an iframe | The game is an Unreal Engine 5.9+ project packaged for the Wasm platform, with the `UnrealToolkit` plugin as its bridge |
+| **Unity WebGL** | `UnityTemplate` (`StarterProjects/UnityTemplate`) | `UnitySceneViewer` (`src/unity/system/unity.tsx`), the WebGL player build in an iframe | The game is a Unity WebGL player build, with the `com.codewrx.webmessagebus` package as its bridge |
+
+* ThreeTemplate, UnrealTemplate and UnityTemplate are copies of AppTemplate with `src/babylon/` replaced by `src/three/`,
+  `src/unreal/` or `src/unity/`, plus `src/messaging/` (the shared message contract) and without the content installer,
+  which belongs to the Babylon Toolkit runtime. Each carries its own `SPEC.md`, and its game platform document says
+  how to create a project from it, send a message each way and where the HUD goes: `three-js-platform.md`,
+  `unreal-engine-platform.md`, `unity-engine-platform.md` (BabylonJS: `babylon-js-platform.md`).
+* Their GitHub repositories follow AppTemplate's: `https://github.com/codewrxai/ThreeTemplate.git`,
+  `https://github.com/codewrxai/UnrealTemplate.git` and `https://github.com/codewrxai/UnityTemplate.git`. Where a local
+  `StarterProjects/<Template>` folder exists, copying it works as well as cloning; the cloning rules below apply either way.
+* **Every starter repository is private to the `codewrxai` organization** (AppTemplate, ThreeTemplate, UnrealTemplate,
+  UnityTemplate) — these four are the only starters. The 3D App Builder creates a new project from them; after that, keep
   working in the project it created, in any harness. A clone without access to the organization fails with *Repository
   not found* — say so and point the user at the 3D App Builder for the initial project; never substitute another
   starter or rebuild one from memory.
+* The Babylon Toolkit React Framework submodule, the content installer and the Babylon Toolkit packages below are
+  BabylonJS-only. The other three starters already contain their React chrome and add no Babylon packages.
 
 #### IMPORTANT - GITHUB PROJECT CREATION AND CLONING RULES TO FOLLOW
 
@@ -244,7 +266,7 @@ When installing the `Babylon Toolkit React Framework Submodule`, always include 
 
 #### React Framework User Interface Documentation Link
 
-Reference the `REACT UI Framework Documentation` at https://raw.githubusercontent.com/babylontoolkit/agent/main/references/react-framework.md
+Reference the `REACT UI Framework Documentation` at https://raw.githubusercontent.com/codewrxai/agent/main/references/react-framework.md
 
 ### Recommended `tsconfig.app.json` options
 
@@ -753,7 +775,7 @@ export default nextConfig;
 The **Babylon Toolkit Unity Exporter** (https://github.com/BabylonJS/BabylonToolkit/tree/master/Editors/Unity) is a **Content Creation Tool** used to export interactive
 scene files with extra UnityGLTF metadata to instantiate **Babylon Toolkit Script Components** classes that have be encoded as **extras**.
 
-Reference the `Interactive Scene Content` at https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scene-components.md
+Reference the `Interactive Scene Content` at https://raw.githubusercontent.com/codewrxai/agent/main/references/scene-components.md
 
 ### Babylon Toolkit Project Installation
 

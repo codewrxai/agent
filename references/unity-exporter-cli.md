@@ -169,7 +169,7 @@ To *view* the result in a browser, start the Toolkit development web server — 
 
 ### Licensing
 
-Whether an export is interactive depends on the Babylon Toolkit licence. Read [unity-exporter-licensing.md](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-exporter-licensing.md) before your first export, or when components are missing from an export.
+Whether an export is interactive depends on the Babylon Toolkit licence. Read [unity-exporter-licensing.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-licensing.md) before your first export, or when components are missing from an export.
 
 ### Version requirements — check these FIRST
 
@@ -277,7 +277,7 @@ command (Unity's Package Manager underneath), which accepts a git URL and resolv
 
 ```bash
 PROJ=~/UnityProjects/MyGame        # Windows PowerShell: $PROJ = "$HOME\UnityProjects\MyGame"
-WAIT="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep (PowerShell: $WAIT = "<same path>")
+WAIT="https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep (PowerShell: $WAIT = "<same path>")
 
 # --- 1/3 --- com.unity.pipeline, straight from the Unity registry. No Editor needed.
 unity auth status --format json
@@ -511,25 +511,25 @@ overrides it if the `.cs` files ever live somewhere else.
 **File 1 of 4 — `~/.claude/toolkit/bt-bootstrap.cs`** (replicates `CVPanel.OnEnable()` for headless):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/bt-bootstrap.cs -o ~/.claude/toolkit/bt-bootstrap.cs
+curl -fsSL https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/bt-bootstrap.cs -o ~/.claude/toolkit/bt-bootstrap.cs
 ```
 
 **File 2 of 4 — `~/.claude/toolkit/bt-newscene.cs`** (starter scene in the correct order):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/bt-newscene.cs -o ~/.claude/toolkit/bt-newscene.cs
+curl -fsSL https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/bt-newscene.cs -o ~/.claude/toolkit/bt-newscene.cs
 ```
 
 **File 3 of 4 — `~/.claude/toolkit/bt-new-unity-project.sh`** (the scaffold itself):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/bt-new-unity-project.sh -o ~/.claude/toolkit/bt-new-unity-project.sh
+curl -fsSL https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/bt-new-unity-project.sh -o ~/.claude/toolkit/bt-new-unity-project.sh
 ```
 
 **File 4 of 4 — `~/.claude/toolkit/bt-stop-editor.sh`** (portably release the project so the Hub can open it):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/bt-stop-editor.sh -o ~/.claude/toolkit/bt-stop-editor.sh
+curl -fsSL https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/bt-stop-editor.sh -o ~/.claude/toolkit/bt-stop-editor.sh
 ```
 
 Then:
@@ -1078,7 +1078,7 @@ must treat *"cannot connect"* as **"not ready yet"**, never as a fatal error:
 
 ```bash
 # right: connection failure is just another "not yet" - and the wait is bounded (wait.mjs polls in Node, no shell sleep)
-WAIT="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs"
+WAIT="https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs"
 node "$WAIT" cmd "unity command eval '<probe that returns \"READY\">' --project-path \"$PROJ\" --result-only 2>/dev/null" \
   --match READY --interval 5 --timeout 900
 ```
@@ -1230,7 +1230,7 @@ Then bake and look before exporting:
 
 ```bash
 unity command bake_lighting --project-path "$PROJ"
-WAIT="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs"
+WAIT="https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs"
 node "$WAIT" cmd "unity command lighting_bake_status --project-path \"$PROJ\" --result-only 2>/dev/null" \
   --match completed --fail failed --running 'baking|running|in_progress' --stopped idle --interval 5 --timeout 900 || exit 1
 unity command save_scene --project-path "$PROJ"
@@ -1573,11 +1573,11 @@ grep -c "RegisterClass" Export/scenes/<Product>.js
 
 ## 9. The export API
 
-`CanvasToolsExporter.BuildProject`, `EditorBuildType`, the dialog problem and the `DefaultProjectFolder` trap are in the [internals doc](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-exporter-internals.md) §9 — the `bt_*` commands (§11) handle all of it for you.
+`CanvasToolsExporter.BuildProject`, `EditorBuildType`, the dialog problem and the `DefaultProjectFolder` trap are in the [internals doc](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-internals.md) §9 — the `bt_*` commands (§11) handle all of it for you.
 
 ## 10. Game levels vs. asset containers
 
-A game level (`bt_export_level`) carries scene + components; an asset container (`bt_export_prefab`) carries instantiable content without a scene. The full distinction is in the [internals doc](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-exporter-internals.md) §10.
+A game level (`bt_export_level`) carries scene + components; an asset container (`bt_export_prefab`) carries instantiable content without a scene. The full distinction is in the [internals doc](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-internals.md) §10.
 
 ---
 
@@ -1766,7 +1766,7 @@ players download.
 ```bash
 unity command bt_deploy_targets --project-path "$PROJ"                         # targets, URL, keys set / not set
 unity command bt_deploy --target "Production Repo" --project-path "$PROJ"      # dry run: nothing is written
-WAIT="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs"
+WAIT="https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs"
 node "$WAIT" cmd "unity command bt_deploy_status --project-path \"$PROJ\" --result-only 2>/dev/null" \
   --match '^idle' --interval 5 --timeout 1800 || exit 1
 unity command bt_deploy_status --project-path "$PROJ"                          # read the report
@@ -1934,13 +1934,13 @@ return CanvasToolsInfo.Instance.DefaultServerPort;
 
 ## 13. Exporter settings
 
-`Assets/[Config]/settings.json`, the fields that matter for agent exports, and the output layout are in the [internals doc](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-exporter-internals.md) §13.
+`Assets/[Config]/settings.json`, the fields that matter for agent exports, and the output layout are in the [internals doc](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-internals.md) §13.
 
 ---
 
 ## 14. Menu items
 
-The `Tools ▸ Babylon Toolkit` menu paths (for `ExecuteMenuItem`) are in the [internals doc](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-exporter-internals.md) §14.
+The `Tools ▸ Babylon Toolkit` menu paths (for `ExecuteMenuItem`) are in the [internals doc](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-internals.md) §14.
 
 ---
 
@@ -1987,7 +1987,7 @@ the Editor is unreachable *because of* the errors you want to fix.
 
 ### Symptom table
 
-The full symptom → cause → fix table is in the [internals doc](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-exporter-internals.md) §15.
+The full symptom → cause → fix table is in the [internals doc](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-internals.md) §15.
 
 ---
 
@@ -2001,7 +2001,7 @@ set -uo pipefail
 export PATH="$HOME/.unity/bin:$PATH"
 ED=6000.5.10f1
 PROJ=~/UnityProjects/MyGame
-WAIT="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep
+WAIT="https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep
 cmd(){ unity command "$@" --project-path "$PROJ"; }
 
 # 1. CLI + auth + Editor

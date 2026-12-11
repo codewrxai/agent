@@ -54,6 +54,30 @@ If using Tailwind, translate the `/DESIGN.md` tokens into Tailwind classes, them
 
 If the frontend design skill suggests a style that conflicts with `/DESIGN.md`, `/DESIGN.md` wins.
 
+## Every Game Platform — Same Layers, Same EventBus
+
+The three layers below — Layer 1 the download preloader (`DefaultBabylonPreloader`), Layer 2 the `SplashScreen`, Layer 3
+`CustomOverlay` — and the z-index stack are the same on every **game platform**: BabylonJS (the default), ThreeJS,
+Unreal Engine WASM and Unity WebGL. So are **Live HUD Values — ENFORCED** and **Per frame or not**. The chrome reaches
+the game through the same EventBus API on all four (`GameManager.EventBus`: `OnMessage`, `PostMessage`,
+`RemoveHandler`, `ResetHandlers`, `Dispose`, plus `Request` on the three new game platforms), and the splash listens for
+`OnLoadProgress` / `OnLoadComplete` on all four. Only the canvas in the middle of the stack changes:
+
+| Game platform | Viewer in `/play` | Where `GameManager` lives | Document |
+|---|---|---|---|
+| **BabylonJS** (default) | `BabylonSceneViewer` (`src/babylon/system/babylon.tsx`) | `src/babylon/globals.ts` (the toolkit's `LocalMessageBus`; `SceneManager.EventBus` is the `window.postMessage` bus) | [babylon-js-platform.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/babylon-js-platform.md) |
+| **ThreeJS** | `ThreeSceneViewer` (`src/three/system/three.tsx`) | `src/three/globals.ts` (`WindowMessageBus`) | [three-js-platform.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/three-js-platform.md) |
+| **Unreal Engine WASM** | `UnrealSceneViewer` (`src/unreal/system/unreal.tsx`) | `src/unreal/globals.ts` (`FrameMessageBus` to the iframe) | [unreal-engine-platform.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/unreal-engine-platform.md) |
+| **Unity WebGL** | `UnitySceneViewer` (`src/unity/system/unity.tsx`) | `src/unity/globals.ts` (`FrameMessageBus` to the iframe) | [unity-engine-platform.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-engine-platform.md) |
+
+**Where the in-game HUD goes** depends on the game platform: menus, dialogs and screens are DOM React in
+`CustomOverlay` on all four; the in-game HUD and any GUI on 3D meshes stay in the Unity / BabylonJS GUI export on
+BabylonJS, are ThreeJS-drawn or DOM on ThreeJS, are the Unreal game view (UMG) on Unreal, and the Unity player's own
+UI (uGUI / UI Toolkit) on Unity WebGL. Per-frame HUD values are never sent over the message bridge. The GPU GUI
+decision matrix and the BabylonJS GUI API later in this document are BabylonJS-only. On Unreal and Unity WebGL the
+engine draws its own loading screen under the React splash only when the export has no bridge; with the bridge, the
+React splash is the only splash the player sees.
+
 ## Babylon Scene Viewer
 
 The Babylon Scene Viewer is composed of **three distinct UI layers** that together form the complete in-game user interface system. Each layer has a distinct lifecycle, purpose, and z-index level. Always understand which layer is responsible for what before building any in-game UI.

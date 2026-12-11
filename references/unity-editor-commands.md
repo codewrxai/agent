@@ -140,7 +140,7 @@ status command from the shell.
 `navmesh_bake_status`, `package_status`, …) print their result as a **JSON-encoded string**
 (`"{\"status\":\"completed\"}"`), others (`recompile_status`, `editor_status`) as plain JSON — so
 `grep '"completed"'` never matches the first kind. Match `completed` / `failed` with a bounded
-[`wait.mjs`](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs) `cmd` wait (below),
+[`wait.mjs`](https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs) `cmd` wait (below),
 which re-runs the status command from Node — never a shell `sleep` loop and never an unbounded `until`.
 
 **A domain reload takes the Pipeline server down for ~15–25 s.** Every poll must treat *cannot connect* as
@@ -149,7 +149,7 @@ exits 0 on `completed`, and 1 on `failed`, on `idle` after it was running (stopp
 15 min:
 
 ```bash
-WAIT="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep
+WAIT="https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep
 node "$WAIT" cmd "unity command lighting_bake_status --project-path \"$PROJ\" --result-only 2>/dev/null" \
   --match completed --fail failed --running 'baking|running|in_progress' --stopped idle --interval 5 --timeout 900 || exit 1
 ```
@@ -407,7 +407,7 @@ Unity tests (`list_tests` / `run_tests`) exist for Editor tooling; exported cont
 ```bash
 unity command package_add --identifier com.unity.ai.navigation --dry_run true --project-path "$PROJ"   # preview
 unity command package_add --identifier com.unity.ai.navigation --confirm true --project-path "$PROJ"   # async
-WAIT="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep
+WAIT="https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep
 node "$WAIT" cmd "unity command package_status --project-path \"$PROJ\" --result-only 2>/dev/null" \
   --match completed --fail failed --running 'baking|running|in_progress' --stopped idle --interval 5 --timeout 900 || exit 1
 unity command package_list --project-path "$PROJ" --format json          # installed (default) | available | all

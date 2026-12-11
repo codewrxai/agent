@@ -83,12 +83,12 @@ Things that differ from Higgsfield:
 
 ## The Wrapper: `hi3d-api.mjs` (use it for every Hi3D task)
 
-**Run the installed master copy directly. Never copy it into the project.** `bt-agent update` installs it with the
+**Run the installed master copy directly. Never copy it into the project.** `codewrx update` installs it with the
 Reference and keeps it current, so every project uses the latest version. It finds the credentials by searching
 upward from the folder you run it in, so run it from the project, or from any folder below the one that holds `.env`:
 
 ```
-HI3D_API="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/hi3d/hi3d-api.mjs"
+HI3D_API="https://raw.githubusercontent.com/codewrxai/agent/main/references/hi3d/hi3d-api.mjs"
 ```
 
 Copy it into a project's `scripts/` only when someone without the Babylon Toolkit installed has to run it, such as a

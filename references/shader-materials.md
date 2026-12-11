@@ -2,8 +2,8 @@
 
 **IMPORTANT. THIS DOCUMENT PROVIDES CRUCIAL SHADER CODE GENERATION INSTRUCTIONS. ALWAYS READ THIS ENTIRE DOCUMENT TO THE END OF FILE**
 
-* Always reference the `Babylon Toolkit Component Reference` at https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/README.md for details regarding the script component model api.
-* For SETTING uniform values on a material that already exists, use `Babylon Toolkit Materials` at https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/08-Materials.md. **This document is about AUTHORING a new custom shader material.**
+* Always reference the `Babylon Toolkit Component Reference` at https://raw.githubusercontent.com/codewrxai/agent/main/training/components/README.md for details regarding the script component model api.
+* For SETTING uniform values on a material that already exists, use `Babylon Toolkit Materials` at https://raw.githubusercontent.com/codewrxai/agent/main/training/components/08-Materials.md. **This document is about AUTHORING a new custom shader material.**
 * Important: Always use the default ES6 versions of BabylonJS, Babylon Toolkit, Babylon Toolkit React Framework and Babylon Toolkit Starter Projects, unless otherwise instructed to use the UMD versions.
 
 ---
@@ -314,6 +314,8 @@ The name is **the sampler identifier the generated fragment code samples, not th
 | A repaint of the base texture: colourways, fabric or material swaps, skin tones, faces, hair, fur or scales, camo, rust and wear, patterns that need not line up with the shape | `bt-atlas` (default AI repaint) | An image model repaints the base inside the UV islands, so it is fast and keeps the original's detail. It has no idea where the islands sit in 3D |
 | A **graphic design that must line up with the shape**: team kits (hoops, sleeve bands, a crest, a number and name on the back), faction colours and armour trims, creature markings, vehicle liveries, stripes across seams, text, logos, emblems; anything that must sit at a real place, read the right way round, or match left/right | `bt-atlas --painter` | Paints on the 3D surface (Blender maps every texel to its 3D point; rigged models in their rest pose), so bands stay continuous across islands, text reads correctly on both sides, and one-sided art on mirrored (shared) UVs is refused instead of showing backwards |
 | Both | `--painter` for the design, with the base texture as its shading/detail layer | Painter keeps the base's shading under the new colours |
+
+**Mirrored or fragmented UVs, or skins painted by hand:** run `bt-atlas --template` first. It gives the material hand-paintable UVs (a few big, upright, never-mirrored panels at one texel density) and splits hidden and underside trim onto a `<material>_Trim` mesh that keeps the old UVs. Then give the paint and trim renderers one `TextureAtlasSkin` each, with paired indexes.
 
 Painter output is the same slice format (same size as the base, same UVs), so it drops straight into `albedoSlices`.
 

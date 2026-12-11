@@ -5,7 +5,7 @@
 > **Version:** 1.0.0  
 > **Namespace:** `BABYLON` (BabylonJS UMD) · `TOOLKIT` (Babylon Toolkit UMD) · `PROJECT` (Starter Content UMD)  
 > **Submodule:** `https://github.com/babylontoolkit/ReactFramework.git` → `src`  
-> **Component Reference:** `https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/README.md`  
+> **Component Reference:** `https://raw.githubusercontent.com/codewrxai/agent/main/training/components/README.md`  
 > **Purpose:** Complete architectural guide for AI agents building AAA web game experiences from design to publishing.
 
 ---
@@ -872,7 +872,7 @@ design — different wording, layout, animation, illustration, a single combined
 of the raw text at all. Do give the player a sense of real progress during heavy loading: show something that moves
 with the load (a bar, stage names, counts), never an endless "please wait".
 
-Full details — every event, the example splash handler and the finer-grained `TOOLKIT.LoadingProgress` events: [`ui-design-system.md`](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/ui-design-system.md), section *Loading progress you can show*.
+Full details — every event, the example splash handler and the finer-grained `TOOLKIT.LoadingProgress` events: [`ui-design-system.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/ui-design-system.md), section *Loading progress you can show*.
 
 ---
 
@@ -1514,7 +1514,7 @@ TOOLKIT.SceneManager.RegisterClass("MyGameMode", MyGameMode);
 ---
 
 > **Full Babylon Toolkit Component Reference:**  
-> `https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/README.md`
+> `https://raw.githubusercontent.com/codewrxai/agent/main/training/components/README.md`
 >
 > **SceneManager, Animator, CharacterController, RaycastVehicle, InputController, AudioSource and all other component APIs are documented in that reference.**  
 >

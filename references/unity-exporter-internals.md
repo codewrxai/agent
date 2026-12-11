@@ -1,6 +1,6 @@
 ## Unity Exporter — Internals (read on demand)
 
-> Section numbers (§N) refer to [`unity-exporter-cli.md`](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-exporter-cli.md) unless the section is in this document. §9, §10, §13, §14 and the §15 symptom table are here.
+> Section numbers (§N) refer to [`unity-exporter-cli.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-cli.md) unless the section is in this document. §9, §10, §13, §14 and the §15 symptom table are here.
 
 ## 9. The export API — `CanvasToolsExporter.BuildProject`
 

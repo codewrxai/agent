@@ -211,7 +211,7 @@ enum CollisionState {
 
 ## CharacterController + Animator Full Example
 
-The Animator here only reads parameters. With **Apply Root Motion** on, the Animator moves the character through `TOOLKIT.CharacterController` instead (it is a root-motion receiver: the root velocity drives the Havok capsule horizontally, so walls stop it, and gravity and jumping stay the controller's) — see [03-Animator.md](https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/03-Animator.md) §6.
+The Animator here only reads parameters. With **Apply Root Motion** on, the Animator moves the character through `TOOLKIT.CharacterController` instead (it is a root-motion receiver: the root velocity drives the Havok capsule horizontally, so walls stop it, and gravity and jumping stay the controller's) — see [03-Animator.md](https://raw.githubusercontent.com/codewrxai/agent/main/training/components/03-Animator.md) §6.
 
 ```typescript
 namespace TOOLKIT {

@@ -2,7 +2,7 @@
 
 **IMPORTANT. THIS DOCUMENT PROVIDES CRUCIAL V0 VERCEL PLATFORM INSTRUCTIONS. ALWAYS READ THIS ENTIRE DOCUMENT TO THE END OF FILE**
 
-* When cloning the `VercelAssets.git`, allow the vercel Next.js template to be installed as is.
+* Clone the starter for the project's game platform — the **Default Starter Project** (`AppTemplate.git`) unless another game platform is named (`project-installer.md` → *Starter Repositories by Game Platform*). There is no separate Next.js starter.
 
 * **ALWAYS** Approve The Default Installation (ES6)
 ```bash

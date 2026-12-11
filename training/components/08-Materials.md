@@ -52,7 +52,7 @@ mat.enableKeyword("_USE_RIM");
 TOOLKIT.ShaderGlobals.SetGlobalFloat("_WindStrength", 2.0);    // every graph reading the global
 ```
 
-Full API, coverage and limits: Custom Shader Code Instructions → *Unity Shader Graphs — transpiled at export* (https://raw.githubusercontent.com/babylontoolkit/agent/main/references/shader-materials.md).
+Full API, coverage and limits: Custom Shader Code Instructions → *Unity Shader Graphs — transpiled at export* (https://raw.githubusercontent.com/codewrxai/agent/main/references/shader-materials.md).
 
 ---
 

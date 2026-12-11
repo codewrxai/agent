@@ -5,7 +5,7 @@
 This page is the front-end directory for the training examples in this repository.
 Use it as the first context block when an AI agent is asked to generate or update Babylon Toolkit code.
 
-* Always reference the `Babylon Toolkit Component Reference` at https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/README.md for details regarding the script component model api.
+* Always reference the `Babylon Toolkit Component Reference` at https://raw.githubusercontent.com/codewrxai/agent/main/training/components/README.md for details regarding the script component model api.
 
 ---
 
@@ -17,17 +17,17 @@ Use it as the first context block when an AI agent is asked to generate or updat
 
 ## Source Directory
 
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/README.md: Root index for all examples.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/playgrounds/README.md: Playground focused examples.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/playgrounds/01-DemoRotator.md: Minimal ScriptComponent rotation pattern.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/playgrounds/02-DemoBobber.md: Parameterized ScriptComponent motion pattern.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/playgrounds/03-DemoUserInput.md: Input driven movement and optional mouse look pattern.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/playgrounds/04-DemoPlayerScene.md: Async scene load + physics + player controller WIRING pattern. Teaches the loading sequence, not a game — its scene/character are demo fixtures, never ship them.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/playgrounds/05-DemoVehicleScene.md: Async scene load + physics + vehicle controller WIRING pattern. Teaches the loading sequence, not a game — its car and terrain are demo fixtures, never ship them. For vehicle TUNING and the full racing stack use 13-RacingSystem.md.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/declarations/README.md: Declaration focused index for toolkit and project class surface.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/declarations/babylon.toolkit.d.ts: Babylon Toolkit type and API declarations.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/declarations/default.playground.d.ts: Default playground project declarations.
-- https://raw.githubusercontent.com/babylontoolkit/agent/main/training/projects/README.md: Project level examples.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/README.md: Root index for all examples.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/playgrounds/README.md: Playground focused examples.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/playgrounds/01-DemoRotator.md: Minimal ScriptComponent rotation pattern.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/playgrounds/02-DemoBobber.md: Parameterized ScriptComponent motion pattern.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/playgrounds/03-DemoUserInput.md: Input driven movement and optional mouse look pattern.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/playgrounds/04-DemoPlayerScene.md: Async scene load + physics + player controller WIRING pattern. Teaches the loading sequence, not a game — its scene/character are demo fixtures, never ship them.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/playgrounds/05-DemoVehicleScene.md: Async scene load + physics + vehicle controller WIRING pattern. Teaches the loading sequence, not a game — its car and terrain are demo fixtures, never ship them. For vehicle TUNING and the full racing stack use 13-RacingSystem.md.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/declarations/README.md: Declaration focused index for toolkit and project class surface.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/declarations/babylon.toolkit.d.ts: Babylon Toolkit type and API declarations.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/declarations/default.playground.d.ts: Default playground project declarations.
+- https://raw.githubusercontent.com/codewrxai/agent/main/training/projects/README.md: Project level examples.
 
 ## Quick Routing Guide
 

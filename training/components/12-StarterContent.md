@@ -522,7 +522,7 @@ its project namespace and extend `TOOLKIT.NetworkBehaviour`. It supports every n
 client-side prediction with re-simulation, interpolated and extrapolated transforms and Havok rigidbodies, animator
 replication, lag-compensated hitboxes, interest management, networked scene loading and host migration.
 
-**Read the [Babylon Toolkit Networking reference](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/networking.md) before writing any multiplayer code.**
+**Read the [Babylon Toolkit Networking reference](https://raw.githubusercontent.com/codewrxai/agent/main/references/networking.md) before writing any multiplayer code.**
 
 The old Colyseus starter classes — `ColyseusGameServer`, `ColyseusNetworkManager` / `BABYLON.NetworkManager`,
 `ColyseusNetworkEntity`, `ColyseusNetworkAvatar`, `RemotePlayerController`, `TOOLKIT.EntityController` and
@@ -941,7 +941,7 @@ static IsLegacyEngine(): boolean
 
 ### `TOOLKIT.Animator` — Instance Methods
 
-The Starter controllers find the Animator on the avatar child (`getAnimator()`). Full API: [03-Animator.md](https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/03-Animator.md).
+The Starter controllers find the Animator on the avatar child (`getAnimator()`). Full API: [03-Animator.md](https://raw.githubusercontent.com/codewrxai/agent/main/training/components/03-Animator.md).
 
 ```typescript
 const animator: TOOLKIT.Animator = this.getComponent<TOOLKIT.Animator>(TOOLKIT.Animator.ClassName, true);

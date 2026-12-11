@@ -6,7 +6,7 @@
 
 - Target: **Babylon.js** games with `babylon.toolkit.js`
 - Use **Unity-like MonoBehaviour lifecycle**: `protected awake()`, `start()`, `update()`, `late()`, `fixed()`
-- Always reference the `Babylon Toolkit Component Reference` at https://raw.githubusercontent.com/babylontoolkit/agent/main/training/components/README.md for details regarding the script component model api.
+- Always reference the `Babylon Toolkit Component Reference` at https://raw.githubusercontent.com/codewrxai/agent/main/training/components/README.md for details regarding the script component model api.
 
 ## 📊 TypeScript Style
 

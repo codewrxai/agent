@@ -2,15 +2,40 @@
 
 **IMPORTANT. THIS DOCUMENT PROVIDES CRUCIAL REACT FRAMEWORK INFORMATION. ALWAYS READ THIS ENTIRE DOCUMENT TO THE END OF FILE**
 
-This `agentic react framework submodule` allows easy intergration of the interactive scene content. The framework supports using the <BabylonSceneViewer> html tag directly or unified router navigation. The scene view is driven by the game mode. Every scene has a game mode, if you dont specify a game mode, the `DefaultGameMode` will be used. Consult the `React Game Builder Reference` at https://raw.githubusercontent.com/babylontoolkit/agent/main/training/react/README.md for detailed usage information.
+This `agentic react framework submodule` allows easy intergration of the interactive scene content. The framework supports using the <BabylonSceneViewer> html tag directly or unified router navigation. The scene view is driven by the game mode. Every scene has a game mode, if you dont specify a game mode, the `DefaultGameMode` will be used. Consult the `React Game Builder Reference` at https://raw.githubusercontent.com/codewrxai/agent/main/training/react/README.md for detailed usage information.
 
-* Always reference the `Babylon Toolkit React Training Reference` at https://raw.githubusercontent.com/babylontoolkit/agent/main/training/react/README.md for details regarding the agentic react game builder system.
+* Always reference the `Babylon Toolkit React Training Reference` at https://raw.githubusercontent.com/codewrxai/agent/main/training/react/README.md for details regarding the agentic react game builder system.
 
 * Always use the `src/scripts` folder as the root folder for creating new scripts, unless otherwise instructed. Use whatever script sub folder layout you see fit to best organize script file locations, unless otherwise instructed.
 
 * Important: Always use the default ES6 versions of BabylonJS, Babylon Toolkit, Babylon Toolkit React Framework and Babylon Toolkit Starter Projects, unless otherwise instructed to use the UMD versions.
 
-* **ENFORCED — React never carries per-frame game values.** React state, props, context and stores hold what changes on discrete events (screens, menus, pause, score, lap, health after damage). A value that changes every frame — speed, RPM, needles, timers, bars, markers — never goes through `useState` / `setState`, a store or a per-frame `EventBus` message: the HUD renders once and one frame loop writes it into the DOM through refs, only when the shown value changes. And nothing runs per frame that does not need to: discrete state updates on events, decorative motion (menus, splash, landing page, hover, enter/exit) is CSS `@keyframes` / `transition` on `transform` and `opacity`, readouts nobody reads at 60 Hz are throttled in the same loop, and nothing updates while it is not on screen — menus, splash screens and landing pages have no frame loop. The rules, the reasons (a profiled HUD spent 36% of the main thread re-rendering) and the code to copy are in https://raw.githubusercontent.com/babylontoolkit/agent/main/references/ui-design-system.md › **Live HUD Values — ENFORCED** and **Per frame or not**. UI code that breaks it is not finished.
+* **ENFORCED — React never carries per-frame game values.** React state, props, context and stores hold what changes on discrete events (screens, menus, pause, score, lap, health after damage). A value that changes every frame — speed, RPM, needles, timers, bars, markers — never goes through `useState` / `setState`, a store or a per-frame `EventBus` message: the HUD renders once and one frame loop writes it into the DOM through refs, only when the shown value changes. And nothing runs per frame that does not need to: discrete state updates on events, decorative motion (menus, splash, landing page, hover, enter/exit) is CSS `@keyframes` / `transition` on `transform` and `opacity`, readouts nobody reads at 60 Hz are throttled in the same loop, and nothing updates while it is not on screen — menus, splash screens and landing pages have no frame loop. The rules, the reasons (a profiled HUD spent 36% of the main thread re-rendering) and the code to copy are in https://raw.githubusercontent.com/codewrxai/agent/main/references/ui-design-system.md › **Live HUD Values — ENFORCED** and **Per frame or not**. UI code that breaks it is not finished.
+
+## Every Game Platform — Same Chrome, Same EventBus
+
+This framework is the React side of every **game platform**: BabylonJS (the default), ThreeJS, Unreal Engine WASM and
+Unity WebGL. The app shell, the landing page, the router and navigation adapters, the `DefaultBabylonPreloader`
+download screen, the `SplashScreen`, `CustomOverlay` and the play route are the same React code on all four; only the
+viewer that `/play` renders changes, and it keeps `BabylonSceneViewer`'s props (`fullPage`, `gameMode`, `sceneUrl`,
+`auxiliaryData`, `allowQueryParams`, `enableCustomOverlay`), the navigation-state contract
+(`navigate('/play', { gameMode, sceneUrl, auxiliaryData })`) and the `key={generation}` remount.
+
+The messages between the React app and the game use one contract everywhere: `GameManager.EventBus` with the toolkit
+EventBus API — `OnMessage`, `PostMessage`, `RemoveHandler`, `ResetHandlers`, `Dispose`, plus `Request` on the three new
+game platforms — and the envelope `{ source: "eventbus", message, data }`. The splash listens for `OnLoadProgress` and
+`OnLoadComplete` on every game platform, and per-frame values never cross the bus (the ENFORCED rule above).
+
+| Game platform | Viewer in `/play` | Where `GameManager` lives | Document |
+|---|---|---|---|
+| **BabylonJS** (default) | `BabylonSceneViewer` (`src/babylon/system/babylon.tsx`) | `src/babylon/globals.ts` (the toolkit's `LocalMessageBus`; `SceneManager.EventBus` is the `window.postMessage` bus) | [babylon-js-platform.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/babylon-js-platform.md) |
+| **ThreeJS** | `ThreeSceneViewer` (`src/three/system/three.tsx`) | `src/three/globals.ts` (`WindowMessageBus`) | [three-js-platform.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/three-js-platform.md) |
+| **Unreal Engine WASM** | `UnrealSceneViewer` (`src/unreal/system/unreal.tsx`) | `src/unreal/globals.ts` (`FrameMessageBus` to the iframe) | [unreal-engine-platform.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/unreal-engine-platform.md) |
+| **Unity WebGL** | `UnitySceneViewer` (`src/unity/system/unity.tsx`) | `src/unity/globals.ts` (`FrameMessageBus` to the iframe) | [unity-engine-platform.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-engine-platform.md) |
+
+Everything else in this document is written for the BabylonJS game platform (the Babylon Toolkit packages, the
+submodule, the content installer, the Next.js patches). The three other starters already contain their React chrome:
+pick one with `project-installer.md` → *Starter Repositories by Game Platform*.
 
 ### Node Package Installation Requirements
 
@@ -51,9 +76,9 @@ When installing the `Babylon Toolkit React Framework Submodule`, always include 
 
 * Apply recommended vite.config and eslint.config suggestions
 
-* When installing the `Babylon Toolkit React Framework Submodule` only, you can get any missing files need from the `Starter Assets Repo` at https://github.com/codewrxai/StarterAssets.git. 
+* When installing the `Babylon Toolkit React Framework Submodule` only, you can get any missing files need from the `Default Starter Project` at https://github.com/codewrxai/AppTemplate.git. 
 
-* The **public scripts** folder is `REQUIRED` in the host application. The **public scripts** folder contains the `havok.wasm` and other **required** script libraries and web assemblies. You can get any missing script files from the `public/scripts` folder in the `Starter Assets Repo` at https://github.com/codewrxai/StarterAssets.git. 
+* The **public scripts** folder is `REQUIRED` in the host application. The **public scripts** folder contains the `havok.wasm` and other **required** script libraries and web assemblies. You can get any missing script files from the `public/scripts` folder in the `Default Starter Project` at https://github.com/codewrxai/AppTemplate.git. 
 
 ## React Framework Platform Router Navigation Performance
 
@@ -727,7 +752,7 @@ design — different wording, layout, animation, illustration, a single combined
 of the raw text at all. Do give the player a sense of real progress during heavy loading: show something that moves
 with the load (a bar, stage names, counts), never an endless "please wait".
 
-Full details and the example splash handler: [`ui-design-system.md`](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/ui-design-system.md), section *Loading progress you can show*.
+Full details and the example splash handler: [`ui-design-system.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/ui-design-system.md), section *Loading progress you can show*.
 
 ## Next Configuration File
 
