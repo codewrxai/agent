@@ -101,22 +101,29 @@ Two important properties:
 
 ## 1. Install
 
+**The minimum is Blender 5.3**, the line this document is verified on. An older Blender is not usable: its operator
+names and enum values differ (§7).
+
 ### Check first
 
 ```bash
-# macOS
-/Applications/Blender.app/Contents/MacOS/Blender --version
-# Linux / Windows (if on PATH)
-"$BLENDER" --version
+codewrx blender status      # the Blender the desktop agent uses: path, version, usable, bridge-managed
+# or ask Blender directly
+/Applications/Blender.app/Contents/MacOS/Blender --version   # macOS
+"$BLENDER" --version                                         # Linux / Windows (if on PATH)
 ```
+
+`codewrx blender status` checks, in order: `--blender <path>` or the `BLENDER` env var, the Blender the bridge
+installed, the Applications locations below (plus `%ProgramFiles%\Blender Foundation` on Windows), then `which` /
+`where`. The first **usable** one (5.3 or newer) wins; an unusable one is reported with its reason, never used.
 
 ### Where the executable lives
 
 | Platform | Path |
 |---|---|
-| macOS | `/Applications/Blender.app/Contents/MacOS/Blender` |
-| Windows | `C:\Program Files\Blender Foundation\Blender <ver>\blender.exe` |
-| Linux (tar.xz) | `<extracted>/blender` |
+| macOS | `/Applications/Blender.app/Contents/MacOS/Blender` (or `~/Applications/Blender.app/…`) |
+| Windows | `C:\Program Files\Blender Foundation\Blender <ver>\blender.exe`; a bridge install: `%LOCALAPPDATA%\Programs\Blender Foundation\Blender <major.minor>\blender.exe` |
+| Linux (tar.xz) | `<extracted>/blender`; a bridge install: `~/.local/opt/blender-<version>/blender` |
 | Linux (snap/apt/flatpak) | `blender` on `PATH` |
 
 > **macOS: the `.app` is not the binary.** `open -a Blender` will not accept `--background`. You must call the
@@ -126,6 +133,33 @@ Two important properties:
 > ```
 
 ### Install methods
+
+**Blender is the desktop agent's to install — Unity and Unreal are not.** The user installs Unity and Unreal Engine,
+signs in and accepts their licences, and the bridge never installs or removes them. Blender needs no sign-in, so the
+bridge installs and updates it itself: the newest stable official release from `download.blender.org/release/` that is
+5.3 or newer, its SHA-256 checked against the published `.sha256` file. It is the normal, full Blender app, which the
+user can open too.
+
+```bash
+codewrx blender install          # install when no usable Blender is found (a usable one, even the user's, is kept)
+codewrx blender update [--yes]   # move the bridge's own install to the newest release
+codewrx blender remove --yes     # remove the bridge's own install
+# --root <dir> (or CODEWRX_APPLICATIONS_DIR) installs into another folder instead of the Applications location
+```
+
+| OS | Where the bridge installs Blender |
+|---|---|
+| macOS | `/Applications/Blender.app`, or `~/Applications/Blender.app` when `/Applications` is not writable |
+| Windows | `%LOCALAPPDATA%\Programs\Blender Foundation\Blender <major.minor>\`, plus a Start Menu shortcut (per user, so no UAC prompt) |
+| Linux | `~/.local/opt/blender-<version>/`, plus `~/.local/share/applications/blender.desktop` |
+
+**Ownership and consent.** The bridge records the install it makes (path, version, date) in `~/.codewrx/bridge.json`,
+and only that install is ever updated or removed. Installing and updating its own install run straight away. Replacing
+a Blender the user installed (an old `/Applications/Blender.app`, say) needs the user's consent (`--yes` in a
+terminal, `replaceUserInstall` in the App Builder); removing always does, and never touches a Blender the user
+installed. In the App Builder the same actions are the `blender_setup` tool (`three-js-platform.md` §7).
+
+Installing it yourself instead:
 
 | Platform | Command |
 |---|---|

@@ -33,7 +33,8 @@ them and never repeats them. What it adds is the web app, the bridge and the rul
 | UnrealToolkit plugin | `UnrealToolkit/Plugins/UnrealToolkit` in the public repo https://github.com/codewrxai/UnrealToolkit | Runtime module `UnrealToolkit`: the Blueprint and C++ message bus inside the game, its page shim, the optional intro shell |
 | Test project | `UnrealToolkit/TestProject` (same repo) | A small C++ project with three test levels and an echo actor (`AWebMessageEchoActor`), used to test and package the bridge |
 | Tools | `UnrealToolkit/Tools/build-level.sh` + `build_level.py`, `package-wasm.sh`, `serve-export.sh` (same repo) | Headless level building from a JSON scene file (any project), and the packaging and serving commands for the test project, repeatable |
-| Engine | UE 5.9 installed build (on this Mac `/Volumes/External/UnrealEngine/UE_5.9`) | `RunUAT.sh BuildCookRun -platform=Wasm`, `serve.py`, the Wasm docs and skills |
+| Desktop Client Bridge | `codewrx unreal …` in a terminal; the App Builder's `unreal_*` tools through the paired helper | The companion Unreal project, its editor's MCP server, packaging and serving — one path for both clients (§14) |
+| Engine | UE 5.9 installed build (on this Mac `/Volumes/External/UnrealEngine/UE_5.9`) | `RunUAT.sh BuildCookRun -platform=Wasm`, `serve.py`, the Wasm docs and skills, the editor's MCP server and toolsets |
 
 ## 2. Create a project
 
@@ -82,6 +83,12 @@ open.
    Windows `C:\Program Files\Epic Games\UE_5.9`); a GUID is a source or custom build listed under `[Installations]` in
    `~/Library/Application Support/Epic/UnrealEngine/Install.ini` (macOS) or in the registry key
    `HKCU\Software\Epic Games\Unreal Engine\Builds` (Windows). No 5.9+ engine → stop and say so.
+
+   **An engine on another volume** (an external disk, `/Volumes/External/UnrealEngine/UE_5.9`) has no launcher folder
+   under `/Users/Shared/Epic Games`; it is registered only in `Install.ini` (Linux: `~/.config/Epic/UnrealEngine/Install.ini`),
+   one line per engine under `[Installations]`, `<GUID>=<engine root>`, and a project made with it carries that GUID
+   as its `EngineAssociation`. Read `Install.ini` before concluding there is no engine; `codewrx unreal engines` lists
+   every engine it finds there and in the launcher folders. Nothing registered → pass the root with `--unreal <root>`.
 
    **Check that the engine has the Wasm target platform** before anything that packages. It is an optional component
    (the launcher's `platform_Wasm` install option, like Android or iOS), and a launcher update can leave it
@@ -152,7 +159,10 @@ open.
      -ExecCmds="Automation RunTests UnrealToolkit; Quit" -nullrhi -unattended -nosplash -ReportExportPath="<scratch folder>"
    ```
 
-   Every `UnrealToolkit` test in `<scratch folder>/index.json` must report success.
+   Every `UnrealToolkit` test in `<scratch folder>/index.json` must report success — except
+   `UnrealToolkit.Level.OpenLevelRequest` and `UnrealToolkit.Level.SubscriptionsSurvive`, which open the test
+   project's own `Lvl_Test02` / `Lvl_Test03` and so fail in any other project. Report those two as not applicable,
+   never as passed.
 7. **Package and play** (§8): package for Wasm, serve it, point UnrealTemplate at it; the overlay's Ping answers once
    the bridge is connected.
 
@@ -353,7 +363,8 @@ automation tests run headless with `-ExecCmds="Automation RunTests UnrealToolkit
 
 ### Build a level headless
 
-An agent builds and edits levels with no editor window and no GPU: it writes a **scene file** (JSON) and runs
+With a companion project's editor open, build levels through its MCP tools instead (§14). With no editor open, an
+agent builds and edits levels with no editor window and no GPU: it writes a **scene file** (JSON) and runs
 `UnrealToolkit/Tools/build-level.sh`, which runs `UnrealToolkit/Tools/build_level.py` in `UnrealEditor-Cmd -run=pythonscript
 -nullrhi` (about 15 seconds). The tools are in the public repo; for another project copy `Tools/` from it and pass the
 project's `.uproject`. The project's editor modules must be compiled first (§3; a commandlet with stale modules exits).
@@ -541,15 +552,212 @@ the level, applies safe fixes to a working copy of the level — never the sourc
 virtual shadow maps and hardware ray tracing are not supported on the web tiers (`SupportMatrix.md`) — design levels
 without them.
 
-## 14. Checklist
+## 14. Editor control over Unreal MCP
+
+Unreal Engine 5.9's editor ships its own MCP server (the `ModelContextProtocol` plugin) and, through
+`ToolsetRegistry` + `AllToolsets`, **112 toolsets / about 2,289 tools** (5.9.0). The **companion Unreal project**
+turns them on for the editor only, so the agent builds levels in a live editor through tools — and the packaged game
+carries none of it. There is one path for both clients, run by the same helper code with the same tiers:
+
+| Client | Drives the project with | Reaches the editor's tools through |
+|---|---|---|
+| Claude Code (or any terminal agent) | `codewrx unreal …` | `.mcp.json` (direct), or `codewrx unreal call` (tiered, same as the App Builder) |
+| The App Builder | the Desktop Client Bridge tools `unreal_*` | `unreal_tools` / `unreal_call`, relayed by the paired helper |
+
+### The companion project
+
+```bash
+codewrx unreal engines                               # the engines found (launcher folders, Install.ini, registry)
+codewrx unreal create MyGame [--origin <url>]…       # create, build, test, make current, open the editor with MCP
+codewrx unreal adopt <abs>/Game.uproject             # add the same to an existing project
+codewrx unreal list | status | open <Name>           # the projects; the current one, its editor and export server
+codewrx unreal origins <url>…                        # let more web origins embed the current project's game
+```
+
+- **Where:** `<projects folder>/Unreal/<Name>` — the `Unreal/` folder beside `Unity/` in the projects folder, never
+  inside a web app. Locally, pass `--projects "<projects folder>/Unity"` when the Desktop Agent stored no folder;
+  `--unreal <root>` adds an engine to those found (a project's own `EngineAssociation` still wins), `--project <Name>` runs against another project and makes it current.
+- **Name:** a letter, then up to 19 letters or digits — it is also the C++ module name. A taken name gets a digit
+  (`MyGame2`).
+- **Time:** about 4.5 minutes on this Mac (plugin download, editor build, start level, tests). A failed create keeps
+  the engine logs in `Unreal/.logs/<Name>`.
+
+What `create` writes and runs, in order:
+
+| Step | What |
+|---|---|
+| `<Name>.uproject` | `UnrealToolkit` enabled. `ModelContextProtocol`, `ToolsetRegistry`, `AllToolsets`, `PythonScriptPlugin`, `EditorScriptingUtilities`, `AgentLook` enabled with `"TargetAllowList": ["Editor"]` — the wall that keeps them out of the game. `AIAssistant` and `MCPClientToolset` `"Enabled": false` (`MCPClientToolset` re-publishes other MCP servers' toolsets under names the block list cannot see) |
+| `Source/<Name>/` | A C++ game module — packaging for Wasm needs a C++ project — with `U<Name>PingAnswerer`, a game instance subsystem that answers the overlay's `demo:ping` in every level (adopt adds it only when no source file already handles `demo:ping`) |
+| `Config/DefaultEngine.ini` | `/Game/Maps/Lvl_Start` as `EditorStartupMap` and `GameDefaultMap`; the test project's renderer recipe |
+| `Config/DefaultGame.ini` | `+AllowedOrigins="…"` **quoted** (each paired App Builder's origin, `http://localhost:5173`, every `--origin`); `bForwardLoadEvents`, `bHandleOpenLevelRequests`; under `[/Script/ToolsetRegistry.ToolsetRegistrySettings]` one `+BlockedNames="<toolset>"` per refused toolset (below); packaging `bGenerateChunks=True`, Development, `MapsToCook` `Lvl_Start`, and `+DirectoriesToNeverCook=(Path="/ToolsetRegistry")` / `(Path="/PythonScriptPlugin")` — ToolsetRegistry's manifest assets import an editor-only class and break the Wasm cook |
+| `Config/DefaultEditorPerProjectUserSettings.ini` | `[/Script/ModelContextProtocol.ModelContextProtocolSettings]` `ServerPortNumber=<port>` (the first free port from **8000**), `bAutoStartServer=True`, `bEnableToolSearch=False` (every tool listed by its full name) |
+| `Platforms/Wasm/Config/WasmEngine.ini` | `r.AllowOcclusionQueries=False`; `IntroShellScript=shell/unreal-toolkit-shell.js` (§11) |
+| Plugin, build, level, tests | Downloads `Plugins/UnrealToolkit` (§3 step 2), builds the editor, builds `Lvl_Start`, runs the `UnrealToolkit` tests — the two TestProject-bound Level tests are reported not applicable (§3 step 6) |
+| Finish | The project becomes current and its editor opens with the MCP server |
+
+`adopt` writes the same into an existing project after a full backup (restored if any step fails), builds `Lvl_Start`
+only when the project has no `GameDefaultMap`, and makes it current only when it lives in the `Unreal/` folder. In the
+App Builder, adopt asks the user first.
+
+### Start the editor and connect
+
+```bash
+codewrx unreal editor start      # connect, or launch and wait (up to 10 min) for the MCP server
+codewrx unreal editor stop       # SIGTERM, 60 s, then SIGKILL (UE 5.9.0 on macOS can hang in teardown)
+```
+
+- `start` first tries the port recorded in `DefaultEditorPerProjectUserSettings.ini`; if nothing answers it launches
+  `UnrealEditor <uproject> -ModelContextProtocolStartServer -ModelContextProtocolPort=<port> -unattended -nosplash`
+  detached, on the recorded port when free, else the first free port from 8000 (written back). An editor the user
+  opened without MCP is reported, not killed.
+- The endpoint is **`http://127.0.0.1:<port>/mcp`** (streamable HTTP, JSON-RPC 2.0). Claude Code negotiates the
+  server's newest protocol (`2026-07-28`) and works; it shows each tool with underscores for the dots, e.g.
+  `mcp__unreal-editor__EditorToolset_LevelToolset_GetCurrentLevel`.
+- After `create`, `adopt`, `editor start` and `status` the CLI prints the Claude Code entry. Put it in `.mcp.json` of
+  the **local working folder** you run Claude Code in — **never in an App Builder project** (the App Builder reaches
+  the editor through the helper):
+
+  ```json
+  { "mcpServers": { "unreal-editor": { "type": "http", "url": "http://127.0.0.1:<port>/mcp" } } }
+  ```
+
+  Use the port the CLI printed; when it changes, update the entry and reconnect (`/mcp`).
+
+**Writing your own MCP client** (the helper's `mcp-client.js` does all of this):
+
+| Rule | Why |
+|---|---|
+| `initialize` first; send its `Mcp-Session-Id` header and `Mcp-Protocol-Version: 2025-11-25` (the negotiated version) on every later request | An unknown session answers HTTP 404 — the editor restarted; initialize again once |
+| **Never send the `Mcp-Method` header or `params._meta`** | Either switches UE 5.9 into the stateless 2026-07-28 mode, which then demands `params._meta` protocol versions on every request (`tools/list` fails without them) |
+| `Accept: application/json` | Plain JSON answers; `text/event-stream` in `Accept` gets SSE |
+| No `Origin` header | A non-browser client; allowed |
+
+### Discover the tools — never guess a name
+
+Tools are named **`<Module>.<UClass>.<Tool>`**, for example `EditorToolset.LevelToolset.CreateLevel`,
+`EditorToolset.LevelToolset.SaveCurrentLevel`, `SceneCaptureToolset.SceneCaptureToolset.Capture`. Each carries
+`annotations.accessMode` — `read`, `write` or `execute` — and an `inputSchema`. The tools differ between engine
+versions: list them, read the schema, then call.
+
+```bash
+codewrx unreal tools LevelToolset                                   # one toolset: name, [accessMode], tier
+codewrx unreal call EditorToolset.LevelToolset.GetCurrentLevel '{}'
+```
+
+`codewrx unreal tools` with no toolset lists all ~2,289; the App Builder's `unreal_tools` falls back to a per-toolset
+summary when the listing is too long — call it again with `toolset`.
+
+### Tiers
+
+Every call is classified in this order (`UniversalSkills/lib/bridge/unreal/tiers.js`; the App Builder keeps the same
+table in `app/lib/bridge/unreal-tiers.ts`). A toolset matches on any segment before the tool name, case-insensitively.
+
+| Tier | Which tools | Through the App Builder / `codewrx unreal call` |
+|---|---|---|
+| **refused** | Any toolset in `FileSystemToolset`, `ShellToolset`, `PluginToolset`, `ConfigSettingsToolset`, `MCPClientToolset`, `KnowledgeBaseToolset` (and its class `KnowledgeBaseTools`), `AgentPluginToolset`, `CheatsToolset`, `GameFeaturesToolset` | Never runs |
+| **scripts** | Everything in `LiveCodingToolset`; any `execute` tool | Needs **Allow scripts** (the cube icon in the chat box); locally `--yes` |
+| **consent** | A `write` tool whose own name contains `Delete`, `Overwrite`, `Rename` or `MoveAsset(s)` / `MoveFolder` / `MoveLevel` …; a `write` call with `overwrite` / `bOverwrite: true`; a tool with no or an unknown access mode; a toolset the bridge does not know | Asks the user first; locally `--yes` |
+| **allowed** | Every other `read` or `write` tool | Runs |
+
+The meta-tools `list_toolsets` / `describe_toolsets` / `describe_tools` are allowed, and `call_tool` takes the tier of
+the tool it names. **The editor-side block list** (`BlockedNames`, written by `create` / `adopt`) refuses the same
+toolsets inside the editor, so they are refused for Claude Code over `.mcp.json` too. Over `.mcp.json` the other
+tiers are Claude Code's own permission prompts — treat delete, overwrite and execute tools with the same care.
+
+### Build a level and take a capture
+
+1. `EditorToolset.LevelToolset.CreateLevel` (or `LoadLevel`) — levels under `/Game/Maps/`.
+2. Place actors with `EditorToolset.LevelToolset.AddToSceneFromAsset` / `AddToSceneFromClass`; move and edit them with
+   `EditorToolset.ActorToolset.*` (`SetActorTransform`, `SetLabel`, `AddComponent` …). The §8 rules still hold: Unreal
+   units, no SkyAtmosphere, a level the game opens must be cooked (packaging does that for every level).
+3. **`EditorToolset.LevelToolset.SaveCurrentLevel`** — packaging cooks what is on disk.
+4. Look at it. **`SceneCaptureToolset.SceneCaptureToolset.Capture`** with an explicit size; its default is
+   1024 × 1024, too large to relay. `ListWorlds`, `ListViews` and `ListModes` in the same toolset give valid values:
+
+   ```json
+   {
+     "world": { "refPath": "/Game/Maps/Lvl_Start.Lvl_Start" },
+     "camera": { "location": { "x": -1400, "y": -1400, "z": 900 }, "rotation": { "pitch": -25, "yaw": 45, "roll": 0 },
+                 "projectionMode": "Perspective", "fOV": 90 },
+     "mode": "Lit",
+     "options": { "width": 640, "height": 360, "screenPercentage": 100, "visualizationSubMode": "" }
+   }
+   ```
+
+   The bridge relays an image of at most 400,000 base64 characters (**391 KB**): **640 × 360 fits, 800 × 450 does
+   not** — a larger one is replaced by a sentence asking for a smaller capture. `CaptureEditorViewport` takes no size
+   (the viewport's own), so prefer `Capture`. Locally, `codewrx unreal call … --out shot.png` saves the image.
+
+With the editor open, use the tools rather than the headless scene-file route of §8 on the same project.
+
+### Package and serve
+
+```bash
+codewrx unreal package           # Development Wasm build into <project>/Export/Wasm, then the module audit
+codewrx unreal serve start       # serve it in place; stop | status
+```
+
+- **Package** refuses up front when the engine has no Wasm platform (the §3 step 1 warning) or emscripten fails the
+  SDK check (`RunUAT Turnkey -command=InstallSdk -platform=Wasm`; `WASM_EMSDK_ROOT` defaults to `~/emsdk`). Then it:
+  - rewrites `MapsToCook` from every `.umap` under `Content/` — the start level (`GameDefaultMap`, else `Lvl_Start`)
+    first;
+  - gives every later level its own late chunk with a Map `PrimaryAssetRules` entry in
+    `[/Script/Engine.AssetManagerSettings]`, `+PrimaryAssetRules=(PrimaryAssetId="Map:/Game/Maps/Lvl_Second",Rules=(ChunkId=1,bApplyRecursively=True,CookRule=AlwaysCook))`;
+  - keeps the `DirectoriesToNeverCook` lines;
+  - runs `BuildCookRun -platform=Wasm -clientconfig=Development … -archivedirectory=<project>/Export/Wasm` (log
+    `Saved/Logs/BridgePackage.log`) — never inside the web app;
+  - **audits the modules** on the link `.rsp`, the module folders and the `.target` receipt: it fails if any
+    `ModelContextProtocol*`, `ToolsetRegistry*`, `*Toolset*`, `PythonScript*`, `AgentLook` or `AIAssistant` module
+    reached the game (the inert engine defaults `MeshModelingToolset*`, `ToolsetCore` and `PythonScriptPluginPreload`
+    are exempt).
+- First package about **3.5 minutes**, warm about **1 minute** on this Mac. Save every changed level first.
+- **Serve** runs the engine's `serve.py` on `Export/Wasm` in place (never copied) on the first free port from
+  **8900**, detached, recorded in `Saved/Bridge/serve.json` (the CLI and the helper share it; log
+  `Saved/Logs/BridgeServe.log`).
+- The package result names the web app's settings — the scene names are the level names without `Lvl_`:
+
+  ```bash
+  VITE_SCENE_BASE_URL=http://localhost:8900/index.html \
+  VITE_SCENE_LIST="Start|/Game/Maps/Lvl_Start,Second|/Game/Maps/Lvl_Second" \
+  npm run dev
+  ```
+
+- **Origins.** In the App Builder the preview's parent page is the App Builder itself, so `AllowedOrigins` must name
+  the **App Builder's own origin** — `http://localhost:5173` locally, the deployed origin in production. `create`
+  writes every paired App Builder's origin; add others with `codewrx unreal origins <url>` (or `unreal_project`
+  `origins`) and **package again** — the export reads them from its packaged config.
+
+### On the App Builder — the Desktop Client Bridge tools
+
+The same path, run by the paired helper on the user's computer. The bridge notes say whether a helper is paired and
+which engine it found; with no helper, no usable engine or (for packaging) no Wasm platform, state the missing piece in
+one message and start no job.
+
+| Tool | Does |
+|---|---|
+| `unreal_project` | `list`, `status`, `create` (name), `open`, `adopt` (absolute `.uproject` path; asks first), `origins` (a list of origins) |
+| `unreal_editor` | `status`, `start`, `stop` the current project's editor with its MCP server |
+| `unreal_tools` | The editor's tools with exact names, schemas, access modes and tiers; filter with `toolset` |
+| `unreal_call` | One editor tool by exact name with a JSON `arguments` object; returns text and, for a capture, the image in the chat |
+| `unreal_package` | Package the current project for Wasm, then the module audit |
+| `unreal_serve` | `start`, `stop`, `status` the export server |
+| `bridge_job` | Wait on (up to 90 s per call), check or cancel a job — `create`, `editor start` and `package` outlive the first wait |
+
+Work on the current project: create or open it, start the editor, list, build, save, capture, package, serve, then set
+`VITE_SCENE_BASE_URL` / `VITE_SCENE_LIST` in the web app and play `/play` in the preview.
+
+## 15. Checklist
 
 - [ ] The project is Unreal Engine WASM (§ markers above) and the export is packaged for the Wasm platform.
 - [ ] The `UnrealToolkit` plugin was installed by the agent from https://github.com/codewrxai/UnrealToolkit (§3), is
-      enabled, builds, and its automation tests pass; `AllowedOrigins` names the web app's origins, quoted (never `*` in
-      Shipping).
+      enabled, builds, and its automation tests pass (the two TestProject-bound Level tests excepted); `AllowedOrigins`
+      names the web app's origins, quoted (never `*` in Shipping) — in the App Builder, the App Builder's own origin.
+- [ ] Editor control runs through a companion project (§14): the MCP plugins are editor-only, `BlockedNames` lists the
+      refused toolsets, `.mcp.json` sits in the local working folder only, and the package's module audit is clean.
 - [ ] The export is served in place with the §9 headers — never copied into the web app.
-- [ ] Levels are built or edited headless from a scene file (`build-level.sh`, §8) and checked in the browser after
-      packaging, never by asking the user to open the editor.
+- [ ] Levels are built through the editor's MCP tools when a companion editor is open (§14), otherwise headless from a
+      scene file (`build-level.sh`, §8), and checked in the browser after packaging — never by asking the user to open
+      the editor.
 - [ ] Every level the game opens is in `MapsToCook`; scene URLs are `…/index.html?args=/Game/<level>`.
 - [ ] React and the game talk only through `GameManager.EventBus` (`OnMessage`, `PostMessage`, `Request`) and the
       Blueprint nodes; the page never calls a Blueprint function by name.

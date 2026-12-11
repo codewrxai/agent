@@ -3,8 +3,8 @@
 **IMPORTANT. THIS DOCUMENT IS THE REFERENCE FOR THE THREE.JS GAME PLATFORM. READ IT TO THE END BEFORE CREATING,
 BUILDING OR CHANGING A THREE.JS GAME.**
 
-ThreeJS is one of the four **game platforms** of the multi-platform stack: BabylonJS (the default), ThreeJS, Unreal
-Engine WASM and Unity WebGL. All four share the same React app shell, landing page, splash, overlay, navigation
+ThreeJS is one of the four **game platforms** of the multi-platform stack: BabylonJS (the default in a terminal host),
+ThreeJS (the default in the codewrx.ai App Builder, §7), Unreal Engine WASM and Unity WebGL. All four share the same React app shell, landing page, splash, overlay, navigation
 contract and message contract; the only real difference is what renders on the `/play` route. On this game platform
 `/play` renders `ThreeSceneViewer`, which loads one GLB scene exported from headless Blender and runs a **game mode**
 written in TypeScript against ThreeJS.
@@ -16,7 +16,7 @@ Settle the game platform first (`reference.md` › **Which game platform is this
 |---|---|
 | `react-framework.md` | The React chrome every game platform shares (splash, overlay, router, navigation adapters) |
 | `ui-design-system.md` | Where HUD and menus go, **Live HUD Values — ENFORCED**, **Per frame or not**, `useFrameLoop` |
-| `unity-blender-cli.md` | Driving Blender headless: building and exporting the scene |
+| `unity-blender-cli.md` | Driving Blender headless: building and exporting the scene; which Blender, and how it is installed (§1) |
 | `skills-repository.md` | The `bt-blender` skill (models) and `bt-optimize` (the Blender → ThreeJS pass) |
 | `project-installer.md` | Picking the starter by game platform (ThreeTemplate for ThreeJS) |
 
@@ -220,8 +220,9 @@ GameManager.EventBus.OnMessage("save:snapshot", (data, envelope) => {
 
 A ThreeJS game's scene is **a GLB exported from Blender, served, never copied** into the web app.
 
-1. **Build or change the scene in headless Blender** (`unity-blender-cli.md`; the `bt-blender` skill for models). The
-   sample is rebuilt from code:
+1. **Build or change the scene in headless Blender 5.3 or newer** (`unity-blender-cli.md`; the `bt-blender` skill for
+   models). `codewrx blender status` names the Blender the desktop agent uses; `codewrx blender install` adds one when
+   none is usable (`unity-blender-cli.md` §1). The sample is rebuilt from code:
 
    ```bash
    /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 \
@@ -239,6 +240,42 @@ A ThreeJS game's scene is **a GLB exported from Blender, served, never copied** 
 
 Nothing from `content/export/` ever goes into `public/` or `src/`: a scene can be hundreds of megabytes, and a copy
 goes stale the moment Blender exports again.
+
+### In the App Builder — Blender through the Desktop Client Bridge
+
+In the codewrx.ai App Builder, **ThreeJS is the default**: a new project whose user picks no platform is ThreeJS. A
+project that already exists keeps its platform, and one with no platform recorded (an old project, an import) is
+BabylonJS. There is no terminal there: Blender runs on the user's own computer, reached only through the Desktop Client
+Bridge tools, and only on turns where those tools are present.
+
+A ThreeJS project never needs the bridge to be created. While the bridge is not connected, a note above the chat box
+says so (*Blender content creation is off; scenes will be built in code*) with a **Set up** button; while it is
+connected but its Blender is missing or too old, the note says the agent will install or update Blender when it is
+first needed. The scene's content then comes from Blender in four steps:
+
+1. **Blender — `blender_setup`.** `status` reports the Blender the bridge uses and whether it is usable (5.3 or newer).
+   `install` adds the newest stable official release, SHA-256 checked, into the computer's Applications location
+   (`unity-blender-cli.md` §1), and does nothing when a usable Blender is already there, including one the user
+   installed. `update` moves the bridge's own install to the newest release. Replacing a Blender the user installed
+   (`replaceUserInstall`) and removing the bridge's install ask the user first; a Blender the user installed is never
+   removed. Install and update take minutes: wait on the job (`bridge_job`).
+2. **The companion — `blender_project`.** `create` makes `<projects>/Blender/<Name>/`, beside `Apps/`, `Unity/` and
+   `Unreal/` in the projects folder the user picked: the `.blend` sources, an `export/` folder for the GLBs, and the
+   helper's `.bridge/`. `select` makes an existing one current, `list` shows them, and `adopt` turns a folder the user
+   made in `Blender/` into one (it asks first). A name is a letter, then at most 19 letters or digits.
+3. **Build and export — `blender_run_script`.** A bpy script, run in the current Blender project: declared inputs and
+   outputs are relative to it, so a GLB is an output such as `export/Tower.glb`, and every declared output must be
+   written or the run fails. It runs only while **Allow scripts** is on for that computer.
+4. **Serve — `blender_serve`.** `start` serves the current project's `export/` at `http://localhost:<port>/` (the first
+   free port from 8950, recorded in `.bridge/serve.json`) to the App Builder's preview and any local page; `status`
+   and `stop` do what they say. Set `VITE_SCENE_BASE_URL` in the game's `.env` to that URL (with its trailing slash) and
+   load `<VITE_SCENE_BASE_URL><file>.glb`. Re-export and reload: the GLBs are **served, never copied** into the app.
+   For production, host the exports and point `VITE_SCENE_BASE_URL` at that host instead.
+
+**No bridge, no Blender:** build the scene in code — three geometry, materials and lights created by the game mode —
+and tell the user that Blender content needs the Desktop Client Bridge (the **Set up** button, or the cube icon in the
+chat box). A helper too old for these tools is updated with `codewrx update`. Never print Blender commands as if they
+had run.
 
 ### Decoders
 
@@ -283,5 +320,6 @@ report shows the gain.
 - [ ] Gameplay is in a registered `ThreeGameMode`, imported once in `src/three/system/three.tsx`.
 - [ ] React and the game talk only through `GameManager.EventBus` (`OnMessage`, `PostMessage`, `Request`, `Reply`).
 - [ ] The scene is a Blender GLB in `content/export/`, served at `/scenes/` (or `VITE_SCENE_BASE_URL`) — never copied.
+      In the App Builder it is in the companion's `export/`, served by `blender_serve`, or built in code with no bridge.
 - [ ] Menus are React; the HUD is ThreeJS-drawn or DOM, fed by one frame loop through refs; no per-frame value on the
       bus or in React state.

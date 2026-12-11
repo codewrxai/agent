@@ -6,15 +6,39 @@ This platform runs inside a WebContainer, but it is **not** Bolt.new and **not**
 
 ### There is nothing to clone (BLOCKING — this replaces Step 0.3)
 
-* The project is **already scaffolded before you run**. The platform mounts an official Babylon Toolkit starter template for every project: `babylonjs` ES6 packages + React + Vite, with the ReactFramework submodule already mounted at `src/babylon`, and `strict mode` already removed.
+* The project is **already scaffolded before you run**. The platform mounts the official starter of the project's game platform: ThreeTemplate for ThreeJS (`src/three/`), AppTemplate for BabylonJS (`babylonjs` ES6 packages + React + Vite, the ReactFramework submodule already mounted at `src/babylon`, `strict mode` already removed), UnityTemplate for Unity Engine and UnrealTemplate for Unreal Engine.
 * **Do NOT clone `AppTemplate.git` or any other starter repo. Do NOT scaffold a new project. Do NOT re-run the installer.** The cloning procedure in Step 0.3 does not apply to this platform. The starter is mounted out-of-band, before your first turn.
 * **`git` is NOT available in this runtime.** Any instruction to clone, checkout, or add a submodule cannot be followed here. Prefer Node.js scripts over shell scripts.
-* The default ES6 packages are **already installed**. Run `npm install <pkg>` only to add something the project genuinely lacks — never as part of scaffolding.
+* The starter's packages are **already installed**. Run `npm install <pkg>` only to add something the project genuinely lacks — never as part of scaffolding.
+* **A failed preview install is a platform fault — report it, never work around it.** If the preview cannot install the project's packages (it shows *Failed To Start Application*, or `check_game` reports an install error), never change dependency versions or ranges in package.json, and never install packages one by one, to get past it. Leave `package.json` as it is, tell the user the preview could not install the starter's packages, and quote the error.
 
 ```bash
-# ALREADY INSTALLED by the platform — do NOT re-run this as a scaffolding step
+# BabylonJS: ALREADY INSTALLED by the platform — do NOT re-run this as a scaffolding step
 npm install @babylonjs/core @babylonjs/gui @babylonjs/loaders @babylonjs/materials @babylonjs/inspector @babylonjs/serializers @babylonjs/havok @babylonjs/addons @babylonjs-toolkit/next
 ```
+
+### Game platforms and the Desktop Client Bridge
+
+* **ThreeJS is this platform's default.** A new project whose user picks no platform is ThreeJS. A project keeps the platform it was created with; one with no platform recorded (an old project, an import) is BabylonJS. Outside the App Builder, a request that names no platform is still BabylonJS (`reference.md`).
+* Unity, Unreal and Blender run on the user's own computer and are reached **only** through the Desktop Client Bridge tools, on turns where those tools are present. Blender is installed and updated by the bridge (`blender_setup`); Unity and Unreal Engine are installed by the user, who signs in and accepts their licences — the bridge never installs or removes them.
+
+| Game platform | Needs the bridge to be created | Its content comes from |
+|---|---|---|
+| ThreeJS | No — without it the scene is built in code, and a note above the chat box says so | Blender, through `blender_setup` / `blender_project` / `blender_run_script` / `blender_serve` (`three-js-platform.md` §7) |
+| BabylonJS | Yes, with a Unity CLI reported | A Unity companion project, exported to glTF |
+| Unity Engine | Yes, with a Unity CLI reported | A Unity companion project, built as a WebGL player |
+| Unreal Engine | Yes, with Unreal Engine 5.9 or newer reported | An Unreal companion project, packaged for Wasm |
+
+**The creation gate.** "The bridge is installed and enabled" means the server's bridge is on, one of the user's paired helpers is online, and it reports the engine the platform needs. Until then the platform panel disables BabylonJS, Unity Engine and Unreal Engine with the reason that names what is missing, and its **Set up the bridge** button opens the Desktop Client Bridge dialog with no project needed:
+
+| Missing | The reason shown |
+|---|---|
+| No paired helper online | Requires the Desktop Client Bridge — set it up to build companion projects |
+| The server's bridge is off | The Desktop Client Bridge is turned off on this server |
+| Unity (BabylonJS, Unity Engine) | Unity isn't installed on this computer — install Unity and sign in |
+| Unreal Engine 5.9+ (Unreal Engine) | No Unreal Engine 5.9+ found — install it from the Epic Games Launcher |
+
+`POST /api/projects` refuses the same creates with `409 BRIDGE_REQUIRED` and the same reason. Projects that already exist are never blocked, and an import is not gated. When a turn needs the bridge and its tools are absent, say that Unity / Unreal / Blender are not connected and how the user connects them (the cube icon in the chat box); never print commands as if they had run.
 
 ### `load_reference` IS how you fetch a sub-document here
 
