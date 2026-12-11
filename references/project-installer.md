@@ -28,14 +28,12 @@ Run the **Platform Detection Table** below. Match on **any one** signal in the r
 | # | Platform           | Detection signals (any one is sufficient)                                                                                                        | Reference doc (filename)   |
 |---|--------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------|
 | 1 | **Babylon Toolkit App Builder** | System prompt identifies you as the build agent for a hosted Babylon Toolkit game builder (it contains a "Platform Identity & Knowledge Protocol" section); host `app.babylontoolkit.com`; the project is already mounted with `src/babylon/system/` and `src/scripts/`; you have NO fetch/WebFetch tool and no network | `web-app-builder.md` |
-| 2 | **Generic Web Application** | Any other AI app-building platform not matched by rows 1–6 above                                                                                  | `web-app-generic.md`       |
+| 2 | **Generic Web Application** | Any other AI app-building platform not matched by row 1 above                                                                                  | `web-app-generic.md`       |
 
 **Ambiguity rules — fail closed:**
 
-- **Zero matches** → fall back to **Generic** (row 7) and use `web-app-generic.md`.
-- **Rows 3 and 4 both run in a WebContainer.** Row 3 wins whenever the system prompt identifies a Babylon Toolkit game builder or no network/fetch tool is available; only resolve to Bolt.new on a `bolt.new` host or a system prompt that identifies you as "Bolt".
-- **Multiple matches** → prefer the row with the most specific signal (e.g. an env var or a `.lovable/` directory beats a generic hostname). If still tied → STOP and ask.
-- **Never** assume Lovable (or any other named platform) as a fallback.
+- **Zero matches** → fall back to **Generic** (row 2) and use `web-app-generic.md`.
+- **Row 1 needs a concrete signal** (the system prompt section, the host, or the mounted project). Never assume the App Builder as a fallback.
 
 ### Step 0.2 — Fetch and read the reference doc (BLOCKING)
 
@@ -69,10 +67,6 @@ Always fetch from these URLs — do not rely on cached copies.
 
 - **React Framework Reference** (read for any React-based project, in addition to the platform doc):
   `https://raw.githubusercontent.com/codewrxai/agent/main/references/react-framework.md`
-- **Lovable** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/lovable.md`
-- **Replit** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/web-app-replit.md`
-- **Bolt.new** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/web-app-bolt.md`
-- **Wix Base44** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/web-app-base44.md`
 - **V0 (Vercel)** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/vercel-app-builder.md`
 - **Generic** → `https://raw.githubusercontent.com/codewrxai/agent/main/references/web-app-generic.md`
 
@@ -453,9 +447,9 @@ export default defineConfig(({ mode }) => ({
       allow: [".."]
     },
     middlewareMode: false,
-    allowedHosts: true,    // allow the .replit.dev domain through without whitelisting it
+    allowedHosts: true,    // allow a hosted preview domain through without whitelisting it
     strictPort: true,      // fail loudly if the port is taken — never silently fall back
-    host: "0.0.0.0",       // bind all interfaces — required for the Replit proxy to reach it
+    host: "0.0.0.0",       // bind all interfaces — required for a hosted preview proxy to reach it
     port: parseInt(process.env.PORT || "5173"),  // read PORT from the workflow env var
     open: true, // Automatically open the browser
     // Pre-transform the entire babylon entry chain so the first /play click
