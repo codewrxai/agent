@@ -24,14 +24,15 @@ Settle the game platform first (`reference.md` › **Which game platform is this
 
 ## 1. What this game platform has — and what it does not
 
-ThreeJS is a renderer and a scene graph, not a game engine with an editor. There is **no Babylon Toolkit runtime**
-here, so several things the BabylonJS documents describe do not exist on this game platform. Never import
-`@babylonjs/*` or `@babylonjs-toolkit/*` into a ThreeJS project, and never mix the two game platforms in one project.
+ThreeJS is a renderer and a scene graph, not a game engine with an editor. Its game runtime is the library
+**`@threejs-toolkit/next`**: the Babylon Toolkit's script components, scene controllers, `SceneManager` lookups, the
+message bus and networking, with the same class names and lifecycle, on three.js. Never import `@babylonjs/*` or
+`@babylonjs-toolkit/*` into a ThreeJS project, and never mix the two game platforms in one project.
 
 | On BabylonJS | On ThreeJS |
 |---|---|
-| `TOOLKIT.ScriptComponent` classes attached to nodes, with Unity-like lifecycle | **None.** Gameplay lives in a game mode (`ThreeGameMode`: `start`, `update`, `dispose`) that finds objects in the loaded glTF by name and drives them |
-| Supplied components (physics, animation state machines, character controllers, navigation, vehicles, networking) | **None supplied.** Add a library when the game needs one (a physics engine, three's `AnimationMixer` for glTF animation clips, a navmesh library) and record it in the project's `SPEC.md` › Dependencies |
+| `TOOLKIT.ScriptComponent` classes attached to nodes, with Unity-like lifecycle | **The same, from `@threejs-toolkit/next`**: `ScriptComponent` / `SceneController` with `awake`, `start`, `ready`, `reveal`, `update`, `late`, `step`, `fixed`, `after`, `destroy`; attached in code or authored in Blender as glTF extras (§5) |
+| Supplied components (physics, animation state machines, character controllers, navigation, vehicles, networking) | **Networking is supplied** (the Babylon Toolkit Networking port, §5b). Physics, animation state machines, character controllers and navigation are not: add a library and record it in `SPEC.md` › Dependencies |
 | Unity levels exported to interactive glTF by the Babylon Toolkit exporter | **No Unity export.** The scene is a GLB built and exported in headless Blender |
 | Shader Graph transpiler, `TOOLKIT.ShaderGlobals` | three's own materials and node materials (TSL), written in code |
 | The exported Babylon GUI | ThreeJS-drawn UI (sprites, meshes) or DOM, see §8 |
@@ -63,13 +64,14 @@ you change the architecture.
 |---|---|
 | `src/three/system/viewer.tsx` | `BaseThreeViewer`: its own canvas per mount, `WebGPURenderer` (falls back to its WebGL 2 backend by itself), resize, render loop, teardown |
 | `src/three/system/three.tsx` | `ThreeSceneViewer`: reads the navigation state, loads the GLB behind the splash, starts the game mode |
-| `src/three/classes/ThreeGameMode.ts` | `ThreeGameMode`, `GameModeContext`, `registerGameMode`, `createGameMode` |
-| `src/three/classes/DefaultGameMode.ts` | Lights and frames the scene with an orbit camera; answers the `demo:ping` request |
+| `src/three/classes/DefaultGameMode.ts` | The default `SceneController`: lights and frames the scene with an orbit camera; answers the `demo:ping` request |
+| `src/three/classes/Spinner.ts` | A script component authored in Blender |
+| `src/three/classes/NetworkGameMode.ts` | The networked sample (Shared mode) |
 | `src/three/globals.ts` | The engine-free `GameManager`: `EventBus`, `GlobalState`, `NavigateTo`, `PostProgressStatus`, `DebugState` (development) |
 | `src/three/system/platform.tsx` | The router-agnostic navigation context |
 | `src/three/system/sceneload.ts` | `SceneLoad` → `/play` → generation bump (a scene change remounts the viewer) |
-| `src/messaging/protocol.ts` | The message contract, identical in every multi-platform template — change it in all of them or none |
-| `src/messaging/WindowMessageBus.ts` | The bus the game and the React chrome share, over `window.postMessage` |
+| `ThreeToolkit/src/messaging/protocol.ts` | The message contract (the library's copy), identical in every multi-platform template — change it in all of them or none |
+| `ThreeToolkit/src/messaging/WindowMessageBus.ts` | The bus the game and the chrome share, over `window.postMessage` |
 | `src/chrome/` | Splash screen, preloader and the React overlay (menus go here) |
 | `content/` | `sample-scene.blend`, its generator `build_sample_scene.py`, and the GLB exports in `content/export/` |
 | `vite-scene-content.ts` | Serves `content/export/` at `/scenes/` in development and preview |
@@ -89,25 +91,40 @@ navigate("/play", { gameMode: "DefaultGameMode", sceneUrl: "/scenes/sample-scene
 ```
 
 It reads the navigation state (router state first, the session-stored copy after a reload), loads the scene with
-`GLTFLoader` (Draco, KTX2 and meshopt wired in), posts `OnLoadProgress` while downloading and `OnLoadComplete` once the
-game mode has started — always, so a failed load never leaves the splash up. The router renders it with
+`GLTFLoader` (Draco, KTX2 and meshopt wired in) and posts `OnLoadProgress` while downloading. It hands the renderer,
+canvas, camera, loaded glTF and `auxiliaryData` to the library as the scene host, drives the library's component loop
+from its frame callbacks, attaches the GLB's authored components and calls the game mode's `preCreateScene`. The splash
+lifts through `SceneManager.HideSplashScreen` (it posts `OnLoadComplete`); on a failed load or a missing game mode the
+viewer calls it itself, so the splash never stays up. The router renders it with
 `key={generation}`, so a scene change remounts it. On teardown it disposes the scene's geometries, materials and
 textures.
 
-## 5. Game modes — where gameplay lives
+## 5. Game modes and script components — where gameplay lives
 
-A game mode extends `ThreeGameMode` and registers itself by name. `start(context)` runs once the scene is loaded (the
-splash lifts when its promise settles), `update(deltaSeconds)` runs every frame, and `dispose()` runs when `/play`
-unmounts or the scene changes. `GameModeContext` gives `renderer`, `scene`, `camera`, `canvas`, `gltf` (the loaded
-glTF, or null), `bus` (the shared `WindowMessageBus`), `auxiliaryData` and `setCamera(camera)`.
+A game mode is a `SceneController` from `@threejs-toolkit/next`, registered with `SceneManager.RegisterClass` and
+picked by name: the prop, then the navigation state, then `?mode=` in development, else `DefaultGameMode`. An unknown
+name falls back to `DefaultGameMode` with a warning.
+
+- Its `createScene(data)` runs while every component is paused (`data` is the navigation state's `auxiliaryData`).
+  Play then resumes, and the splash lifts through `SceneManager.HideSplashScreen` once the scene renders smoothly.
+- Script components (`ScriptComponent`) have the Babylon Toolkit lifecycle (`awake`, `start`, `ready`, `reveal`,
+  `update`, `late`, `step` / `fixed` on a 0.02 s fixed step, `after`, `destroy`) and are found with
+  `SceneManager.FindScriptComponent` and its family. A game mode is itself a script component, so it has the same
+  lifecycle and helpers (`this.getDeltaSeconds()`, `this.getProperty(name)`, `this.transform`, `this.scene`).
+- Components are attached in code (`new Klass(object, scene, properties)`) or authored in Blender as the custom
+  property `toolkit` (glTF extras, below).
+- The host is reached through `SceneManager`: `GetRenderer`, `GetActiveCamera` / `SetActiveCamera`, `GetRenderCanvas`,
+  `GetLoadedGltf`, `GetAuxiliaryData` and `GetRootUrl`, each taking the scene.
+- `DefaultGameMode` lights and frames the scene with an orbit camera and answers `demo:ping` with `{ pong: true }`.
+  The sample scene's FountainOrb carries an authored `Spinner`.
 
 ```typescript
-import type { Object3D } from "three";
-import { ThreeGameMode, registerGameMode } from "./ThreeGameMode";
-import type { GameModeContext } from "./ThreeGameMode";
+import { Object3D, Scene } from "three";
+import { SceneController, SceneManager } from "@threejs-toolkit/next/scenemanager";
+import type { ScriptComponentProperties } from "@threejs-toolkit/next/scenemanager";
 
 /** Spins the tower of the sample scene and pauses when the React menu asks it to. */
-export class TowerGameMode extends ThreeGameMode {
+export class TowerGameMode extends SceneController {
     /** Turn rate of the tower, in radians per second. */
     private static readonly TURN_RATE: number = 0.5;
     /** The tower node from the GLB, found by its Blender object name. */
@@ -115,39 +132,95 @@ export class TowerGameMode extends ThreeGameMode {
     /** True while the menu has paused the game. */
     private isPaused: boolean = false;
 
-    /**
-     * Finds the tower and listens for pause requests from the React chrome.
-     * @param context The viewer context.
-     */
-    public start(context: GameModeContext): void {
-        super.start(context);
-        this.tower = context.gltf?.scene.getObjectByName("Tower") ?? null;
-        context.bus.OnMessage<{ paused: boolean }>("game:pause", (data) => {
+    constructor(transform: Object3D, scene: Scene, properties: ScriptComponentProperties = {}, alias: string = "TowerGameMode") {
+        super(transform, scene, properties, alias);
+    }
+
+    /** Finds the tower and listens for pause requests from the React chrome. */
+    protected async createScene(): Promise<void> {
+        this.tower = this.scene.getObjectByName("Tower") ?? null;
+        SceneManager.EventBus.OnMessage<{ paused: boolean }>("game:pause", (data) => {
             this.isPaused = data.paused;
         });
     }
 
-    /**
-     * Turns the tower while the game runs.
-     * @param deltaSeconds Seconds since the previous frame.
-     */
-    public update(deltaSeconds: number): void {
+    /** Turns the tower while the game runs. */
+    protected update(): void {
         if (this.isPaused || this.tower == null) return;
-        this.tower.rotateY(TowerGameMode.TURN_RATE * deltaSeconds);
+        this.tower.rotateY(TowerGameMode.TURN_RATE * this.getDeltaSeconds());
     }
 }
 
-registerGameMode("TowerGameMode", () => new TowerGameMode());
+SceneManager.RegisterClass("TowerGameMode", TowerGameMode);
 ```
 
 Import the file once in `src/three/system/three.tsx` beside `DefaultGameMode` (the registration runs on import), then
 open it with `navigate("/play", { gameMode: "TowerGameMode", sceneUrl: "/scenes/sample-scene.glb" })`. Object names in
-the GLB are the Blender object names, so name objects in Blender for the code that finds them.
+the GLB are the Blender object names, so name objects in Blender for the code that finds them. A script component
+looks the same with `ScriptComponent` as the base class and no `createScene`. To port a Babylon Toolkit script, change
+the imports and the math types (`ThreeToolkit/README.md` has the tables).
+
+### Script components authored in Blender
+
+A component is content: one string custom property `toolkit` on the Blender object, exported as glTF extras, which
+`GLTFLoader` puts on `Object3D.userData.toolkit`. The viewer attaches them after the load. The sample's
+`content/build_sample_scene.py` authors the `Spinner` this way:
+
+```python
+fountain_orb = finish_object(bpy.context.active_object, "FountainOrb", materials["gold"], smooth=True)
+fountain_orb["toolkit"] = json.dumps({
+    "components": [
+        {"klass": "PROJECT.Spinner", "order": 0,
+         "properties": {"auto__degreesPerSecond": 60, "auto__bobHeight": 0.2, "auto__bobFrequency": 0.5}}
+    ]
+})
+# ... and the export passes export_extras=True:
+bpy.ops.export_scene.gltf(filepath=GLB_PATH, export_format="GLB", export_apply=True, export_lights=False,
+                          export_cameras=False, export_yup=True, export_extras=True)
+```
+
+An `auto__<field>` property sets the component's field of that name before `awake`; any other property is read with
+`getProperty`. `SceneManager.FindScriptComponent(node, "Spinner")` finds it; `getProperty("bobHeight")` reads an
+authored value; clone with `SceneManager.InstantiateGameObject` to get fresh components (`Object3D.clone()` copies the
+authored data, never live components).
+
+## 5b. Networking
+
+`@threejs-toolkit/next/networking` is a one-to-one port of the Babylon Toolkit Networking (`networking.md` in
+`ThreeToolkit/docs/` documents the API; positions and rotations are `THREE.Vector3` / `THREE.Quaternion`, nodes are
+`Object3D`). It talks to the same Web Game Server. NetworkRigidbody drives a `NetworkPhysicsAdapter` the game provides,
+NetworkMecanimAnimator an `AnimationMixer`. The networked sample: `npm run game-server`, then open the two printed
+`/play?mode=NetworkGameMode&token=…` URLs (Shared) or the two with `&net=dedicated` (dedicated server). Load the
+Colyseus client with `ColyseusTransport.ClientModule = await import("@colyseus/sdk")`.
+
+The sample's `NetworkGameMode` (a `DefaultGameMode` subclass) creates a `NetworkRunner`, starts a Shared session with
+`runner.startGame({ gameMode: GameMode.Shared, … })` and spawns a `NetworkPlayer` capsule: a `NetworkBehaviour`
+moved in `fixedUpdateNetwork` from network input (WASD or the arrow keys, filled in `onInput`, read with `getInput`),
+so Shared and Server mode move it the same way; `NetworkTransform` replicates it.
+
+**Dedicated server (Server mode).** A three.js game can run authoritative on the Web Game Server: the dedicated scene's
+`sessionModule` names a local ES module whose `startDedicatedSession(context)` calls `startDedicatedServerSession`
+from `@threejs-toolkit/next/headless` (Node only), which loads the `.glb` headless (textures stripped) and starts a
+`GameMode.Server` runner; browsers join as `GameMode.Client`. In the template: `/play?mode=NetworkGameMode&net=dedicated`
+joins the dedicated session (without `net=dedicated` it stays Shared), `npm run game-server` first runs
+`npm run build:server` (bundles `server/dedicated-session.ts` into the git-ignored dist-server folder) and then starts
+the server with the on-demand scene `three-sample`. The module and the page share `src/three/classes/NetworkSampleConfig.ts`
+(input definition, runtime prefabs, classes), so their prefab tables match. Limits — local module files only, `.glb`
+only, no physics engine on the server unless the module supplies a `NetworkPhysicsAdapter` — and the context contract
+are in `networking.md` §11.1.
+
+**Payments.** `PaymentsClient` from `@threejs-toolkit/next/paymentsclient` sells items and subscriptions through the Web
+Game Server's Xsolla checkout, and `LeaderboardClient` from `@threejs-toolkit/next/leaderboardclient` posts scores. Each
+loads alone, without the engine or a network session. They are the same classes as the Babylon Toolkit's, so both engines
+share one ledger for a game id. Before writing a shop, read §17 of the Agent Reference's
+[networking.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/networking.md): the server setup, the
+sign-in, the rules and a complete example (change only the import paths).
 
 ## 6. The message bus
 
-`GameManager.EventBus` (`src/three/globals.ts`) is a `WindowMessageBus`; the game mode's `context.bus` is the same
-instance. It implements the contract in `src/messaging/protocol.ts`: the Babylon Toolkit EventBus API — `OnMessage`,
+`GameManager.EventBus` (`src/three/globals.ts`) and `SceneManager.EventBus` are one `WindowMessageBus`, the
+library's shared bus (`getSharedMessageBus()` from `@threejs-toolkit/next/messaging`). It implements the contract in
+`ThreeToolkit/src/messaging/protocol.ts`: the Babylon Toolkit EventBus API — `OnMessage`,
 `PostMessage`, `RemoveHandler`, `ResetHandlers`, `Dispose` — plus `Request` (and `Reply` to answer one), over
 `window.postMessage` in the envelope:
 
@@ -170,7 +243,7 @@ instance. It implements the contract in `src/messaging/protocol.ts`: the Babylon
 
 ```typescript
 // In the game mode: post a discrete event once, on the frame it happens.
-this.context?.bus.PostMessage("game:score", { score: 1200, lap: 2 });
+SceneManager.EventBus.PostMessage("game:score", { score: 1200, lap: 2 });
 ```
 
 ```tsx
@@ -195,7 +268,7 @@ The overlay's **Ping** button does this against `DefaultGameMode`:
 
 ```typescript
 // Game side: answer the request with Reply (the envelope carries the requestId).
-context.bus.OnMessage("demo:ping", (data, envelope) => context.bus.Reply(envelope, { pong: true }));
+SceneManager.EventBus.OnMessage("demo:ping", (data, envelope) => SceneManager.EventBus.Reply(envelope, { pong: true }));
 
 // React side: await the reply's data, or catch the timeout.
 const reply = await GameManager.EventBus.Request<{ pong: boolean }>("demo:ping", null, 3000);
@@ -259,15 +332,15 @@ first needed. The scene's content then comes from Blender in four steps:
    installed. `update` moves the bridge's own install to the newest release. Replacing a Blender the user installed
    (`replaceUserInstall`) and removing the bridge's install ask the user first; a Blender the user installed is never
    removed. Install and update take minutes: wait on the job (`bridge_job`).
-2. **The companion — `blender_project`.** `create` makes `<projects>/Blender/<Name>/`, beside `Apps/`, `Unity/` and
-   `Unreal/` in the projects folder the user picked: the `.blend` sources, an `export/` folder for the GLBs, and the
-   helper's `.bridge/`. `select` makes an existing one current, `list` shows them, and `adopt` turns a folder the user
-   made in `Blender/` into one (it asks first). A name is a letter, then at most 19 letters or digits.
+2. **The companion — `blender_project`.** `create` makes `<projects>/Blender/<Name>/`, beside the `Apps`, `Unity` and
+   `Unreal` folders in the projects folder the user picked: the `.blend` sources, an `export` folder for the GLBs, and
+   the helper's `.bridge` folder. `select` makes an existing one current, `list` shows them, and `adopt` turns a folder
+   the user made in the `Blender` folder into one (it asks first). A name is a letter, then at most 19 letters or digits.
 3. **Build and export — `blender_run_script`.** A bpy script, run in the current Blender project: declared inputs and
-   outputs are relative to it, so a GLB is an output such as `export/Tower.glb`, and every declared output must be
+   outputs are relative to it, so a GLB is an output such as `export/<Name>.glb`, and every declared output must be
    written or the run fails. It runs only while **Allow scripts** is on for that computer.
-4. **Serve — `blender_serve`.** `start` serves the current project's `export/` at `http://localhost:<port>/` (the first
-   free port from 8950, recorded in `.bridge/serve.json`) to the App Builder's preview and any local page; `status`
+4. **Serve — `blender_serve`.** `start` serves the current project's `export` folder at `http://localhost:<port>/` (the
+   first free port from 8950, recorded in `serve.json` in the project's `.bridge` folder) to the App Builder's preview and any local page; `status`
    and `stop` do what they say. Set `VITE_SCENE_BASE_URL` in the game's `.env` to that URL (with its trailing slash) and
    load `<VITE_SCENE_BASE_URL><file>.glb`. Re-export and reload: the GLBs are **served, never copied** into the app.
    For production, host the exports and point `VITE_SCENE_BASE_URL` at that host instead.
@@ -316,10 +389,12 @@ report shows the gain.
 
 ## 11. Checklist
 
-- [ ] The project is ThreeJS (§1 markers) — no `@babylonjs/*` import, no Babylon Toolkit component, no Unity export.
-- [ ] Gameplay is in a registered `ThreeGameMode`, imported once in `src/three/system/three.tsx`.
+- [ ] The project is ThreeJS (§1 markers) — no `@babylonjs/*` or `@babylonjs-toolkit/*` import; the toolkit is
+      `@threejs-toolkit/next`.
+- [ ] Gameplay is a registered `SceneController` plus script components, each class imported once in
+      `src/three/system/three.tsx`.
 - [ ] React and the game talk only through `GameManager.EventBus` (`OnMessage`, `PostMessage`, `Request`, `Reply`).
 - [ ] The scene is a Blender GLB in `content/export/`, served at `/scenes/` (or `VITE_SCENE_BASE_URL`) — never copied.
-      In the App Builder it is in the companion's `export/`, served by `blender_serve`, or built in code with no bridge.
+      In the App Builder it is in the companion's `export` folder, served by `blender_serve`, or built in code with no bridge.
 - [ ] Menus are React; the HUD is ThreeJS-drawn or DOM, fed by one frame loop through refs; no per-frame value on the
       bus or in React state.

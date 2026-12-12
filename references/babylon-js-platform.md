@@ -29,9 +29,9 @@ written.
 | **Content it already ships** — complete games such as Chompman and Babylon Karts, playgrounds and demo projects to learn from and start from | `training-reference.md` |
 | **Unity as the asset editor, driven from the terminal** — create projects, author levels, export and serve, with no human in the loop | `unity-exporter-cli.md`, `unity-editor-commands.md`, `unity-cli-reference.md` |
 
-The other three game platforms trade some of this for their engine: ThreeJS has no component system or Unity export,
-and Unreal and Unity WebGL run a packaged engine in an iframe. Choose another game platform only when the project or
-the request names it.
+The other three game platforms trade some of this for their engine: ThreeJS has the same component model from
+`@threejs-toolkit/next` but no Unity export, and Unreal and Unity WebGL run a packaged engine in an iframe. Choose
+another game platform only when the project or the request names it.
 
 ## 2. Unity's role here — the asset editor, never a player build
 

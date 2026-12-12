@@ -35,7 +35,7 @@ feature on the classes below.
 | Peer-owned co-op / casual play | `GameMode.Shared` — each player owns and simulates its own objects; the room keeps their latest state for late joiners | §3 |
 | Competitive play, a player hosts | `GameMode.Host` + `GameMode.Client` — the host is authoritative; clients predict and re-simulate | §3 |
 | Quick match | `GameMode.AutoHostOrClient` — the first player hosts, the rest join as clients (atomic join-or-create) | §3 |
-| Dedicated authoritative server | `GameMode.Server` in a headless Node process that loads the exported glTF scene with Havok | §11 |
+| Dedicated authoritative server | `GameMode.Server` in a headless Node process that loads the exported glTF scene with Havok, or a three.js game's session module | §11 |
 | Networked state | `Networked.*` properties: int, float, bool, string, vector3, quaternion, enum, tick timer, player / object / behaviour refs, buttons, structs, arrays, linked lists, dictionaries | §6 |
 | Tick-based input | An input struct, `onInput` → `getInput()` in `fixedUpdateNetwork` | §5 |
 | Client-side prediction | Automatic in Host/Client and Server sessions: rewind to each snapshot and re-simulate | §2 |
@@ -51,6 +51,7 @@ feature on the classes below.
 | Host migration | The room elects a new host; `onHostMigration` → restart with the token | §12 |
 | Lobby and session list | `runner.joinSessionLobby()` → `onSessionListUpdated` | §4 |
 | Join approval | `onConnectRequest(runner, request, token)` → `request.refuse()` | §4 |
+| Selling items and subscriptions | `PaymentsClient` — Xsolla checkout, with ownership kept by the server; no network session needed | §17 |
 | Diagnostics and bad-network testing | `NetworkStats.show(runner)` (F8 toggles) with latency, jitter and loss sliders | §13 |
 
 Measured in the toolkit's own live tests: a client at 150 ms latency and 2 % loss drives with instant response and
@@ -612,8 +613,9 @@ destroys the runner. To customise loading, subclass `NetworkSceneManagerDefault`
 
 ## 11. Dedicated server (Server mode)
 
-The server process can host headless `Server`-mode runners. Each loads the same exported scene the browsers load, on a
-Babylon `NullEngine` with Havok and no materials or textures. Browsers join with `GameMode.Client` and the session name.
+The server process can host headless `Server`-mode runners. For a Babylon Toolkit game each loads the same exported
+scene the browsers load, on a Babylon `NullEngine` with Havok and no materials or textures; a three.js game runs its own
+session module instead (below). Browsers join with `GameMode.Client` and the session name.
 
 Dedicated scenes are allow-listed in the server config file; only their `sceneRoot` and `projectScripts` locations are
 ever loaded:
@@ -622,7 +624,7 @@ ever loaded:
 // web-game-server.config.mjs
 export default {
     dedicated: {
-        scenes: [{ name: "arena", sceneRoot: "https://cdn.example.com/arena/", sceneFile: "Level01.gltf", projectScripts: [], maxPlayers: 8, onDemand: true, idleSeconds: 60 }],
+        scenes: [{ name: "arena", gameId: "my-game", sceneRoot: "https://cdn.example.com/arena/", sceneFile: "Level01.gltf", projectScripts: [], sessionModule: null, maxPlayers: 8, onDemand: true, idleSeconds: 60 }],
         boot: [{ sessionName: "arena-1", sceneName: "arena" }]
     }
 };
@@ -634,12 +636,14 @@ export default {
 | From the admin API | `POST /game-server/admin/dedicated` `{ sceneName, sessionName }` with `Authorization: Bearer <GAME_SERVER_ADMIN_TOKEN>` |
 | On demand | A `Client` join with `sessionProperties: { dedicatedScene: "arena" }` for a scene with `onDemand: true`; it closes once empty for the reconnect grace plus `idleSeconds` |
 
-`sceneRoot` is an `http(s)://` URL or a folder on the server (the exporter's dev server while developing).
+`gameId` is required: the game whose clients may join the scene's sessions. `sceneRoot` is an `http(s)://` URL or a
+folder on the server (the exporter's dev server while developing). `sessionModule` (default `null`) names a local ES
+module that runs the session instead of the Babylon runtime — the three.js path below.
 `limits.maxDedicatedSessions` (default 4) caps them per process. The legacy single-session flags still work and become
 one scene plus one boot entry:
 
 ```bash
-npx web-game-server --dedicated arena \
+npx web-game-server --dedicated arena --game-id my-game \
   --scene-root https://localhost:4444/scenes/ \
   --scene Level01.gltf
 ```
@@ -647,9 +651,11 @@ npx web-game-server --dedicated arena \
 | Flag | Meaning | Default |
 |---|---|---|
 | `--dedicated <sessionName>` | Hosts a Server-mode session clients join by this name | none |
+| `--game-id <id>` | The game whose clients join it (required with `--dedicated`) | none |
 | `--scene-root <url>` | Folder URL or path the exported scene is served from | `http://localhost:8877/scenes/` |
 | `--scene <file>` | Exported scene file (required with `--dedicated`) | none |
 | `--project-script <url>` | Extra script bundle to load first (repeatable); the scene's own project bundle (its game classes) auto-loads after the toolkit bundle | none |
+| `--session-module <file>` | Local ES module that runs the session instead of the Babylon runtime (three.js, below) | none |
 | `--players <n>` | Most players accepted | 8 |
 
 Requirements for code that runs on a dedicated server:
@@ -660,6 +666,66 @@ Requirements for code that runs on a dedicated server:
   find `NetworkRunner.instances.find(runner => runner.scene === this.scene && runner.isRunning)`, `addCallbacks(this)`,
   and call `onPlayerJoined` for `runner.activePlayers` already present. Return early when `typeof window === "undefined"`.
 - No DOM, GUI, audio or input on the server: guard presentation code with `this.runner.isPlayer`.
+
+### 11.1 three.js dedicated sessions (`sessionModule`)
+
+The server is engine-neutral. With `sessionModule` set it loads no project scripts and no Babylon scene: it imports
+the module and awaits its `startDedicatedSession(context)`. The context (`DedicatedSessionContext`) holds `sessionName`,
+`gameId`, `playerCount`, `sceneRootUrl` (ending in `/`), `sceneFile`, a ready `transport` (the room's
+`RoomServerTransport`, an `INetworkTransport` for `startGame`), the server's `networkProtocolVersion` and
+`onFrameRendered(seconds)`; the module returns `{ runner, stop() }`.
+
+A three.js module hands all of that to `startDedicatedServerSession(context, setup)` from
+`@threejs-toolkit/next/headless`, the library's Node-only entry (never import it from browser code). It checks the
+protocol version, awaits `setup.registerGame()`, loads the `.glb` with `loadHeadlessGlb`, ticks the scene with a
+`HeadlessFrameClock` (60 fps) and starts a `GameMode.Server` runner (`provideInput = false`) on `context.transport`:
+
+```typescript
+// server/dedicated-session.ts — the server imports its built, self-contained output
+import { startDedicatedServerSession } from "@threejs-toolkit/next/headless";
+import type { DedicatedServerContext, DedicatedServerHandle } from "@threejs-toolkit/next/headless";
+import type { NetworkObject, NetworkRunner, PlayerRef } from "@threejs-toolkit/next/networking";
+import { createNetworkSampleStartArguments, registerNetworkSample, spawnNetworkSamplePlayer } from "../src/three/classes/NetworkSampleConfig";
+
+export function startDedicatedSession(context: DedicatedServerContext): Promise<DedicatedServerHandle> {
+    // Keep the capsules yourself: the runner forgets a player's player object before it raises onPlayerLeft.
+    const capsulesByPlayerId: Map<number, NetworkObject> = new Map();
+    return startDedicatedServerSession(context, {
+        registerGame: registerNetworkSample, // classes, setDefaultInputDefinition, a physics adapter if any
+        startArguments: createNetworkSampleStartArguments(), // shared runtime prefab table
+        onRunnerStarted: (runner: NetworkRunner) => runner.addCallbacks({
+            onPlayerJoined: (joinedRunner: NetworkRunner, player: PlayerRef) => {
+                const capsule: NetworkObject = spawnNetworkSamplePlayer(joinedRunner, player);
+                capsulesByPlayerId.set(player.playerId, capsule);
+                joinedRunner.setPlayerObject(player, capsule);
+            },
+            onPlayerLeft: (leftRunner: NetworkRunner, player: PlayerRef) => {
+                const capsule: NetworkObject | undefined = capsulesByPlayerId.get(player.playerId);
+                capsulesByPlayerId.delete(player.playerId);
+                if (capsule != null && capsule.isValid) leftRunner.despawn(capsule);
+            },
+        }),
+    });
+}
+```
+
+The ThreeTemplate ships this path: its module is `StarterProjects/ThreeTemplate/server/dedicated-session.ts`, sharing
+`src/three/classes/NetworkSampleConfig.ts` with the browser game; `npm run build:server` bundles it (`vite build --ssr`)
+into the git-ignored dist-server folder; `npm run game-server` builds it and starts the server with the on-demand
+scene `three-sample`; players open `/play?mode=NetworkGameMode&net=dedicated`.
+
+Limits:
+
+- **Local file only.** `sessionModule` is a path relative to the server's working directory or a `file://` URL; an
+  `http(s)://` value is refused at startup. A module without the export fails that scene's load
+  (`[GameServer] the session module <url> does not export startDedicatedSession`; on-demand joins get `GameNotFound`).
+- **`.glb` only, no textures.** Anything else throws `[Headless] <file> is not a .glb file; the headless runtime loads
+  binary glTF only`; textures are stripped (`stripTextures`) before parsing. There is no `SceneHost`, so build networked
+  prefabs in code with `config.runtimePrefabs`.
+- **No physics engine on the server.** A simulation that needs physics supplies a `NetworkPhysicsAdapter` from
+  `registerGame`; without one `NetworkRigidbody` objects do not simulate there.
+- Server and browsers register the same runtime prefabs and input definition from one shared module, so the prefab
+  table hash matches (otherwise `IncompatibleConfiguration`).
 
 ---
 
@@ -966,3 +1032,269 @@ returns `refusal: "trustLevelNotAccepted"` in its result. Hidden boards answer `
 player's scores come back accepted with no rank. The server README's "Leaderboards" section has the board fields, the
 public HTTP API and storage durability; its admin console has the Leaderboards page (boards, players, activity, settings
 and backups).
+
+---
+
+## 17. Payments
+
+Players buy virtual items and subscriptions with real money, and the Web Game Server keeps the record of what each player
+owns, for every registered game. Xsolla is the **checkout only**: it shows its payment page (the Pay Station), takes the
+money as merchant of record and reports the paid order to the server with a signed webhook. Products, orders,
+entitlements, refunds and an admin console page are built into the server, with no game code on it. Never write your own
+checkout route, webhook handler, purchase storage or inventory, and never load Xsolla's widget script or its SDK: use
+`TOOLKIT.PaymentsClient`.
+
+**Rules every shop follows — ENFORCED:**
+
+- **The server owns ownership.** Unlock only from `isOwned` / `isActive` / `entitlements`, which answer from the last
+  server read. What the Pay Station reports (`outcome: "success"`) is a hint to re-read, never a grant, and purchases are
+  never kept in `localStorage`.
+- **The game sends a product id, nothing else.** SKUs, prices and quantities live on the server and in Xsolla. The client
+  never receives a price: the Pay Station shows it, so a shop card never prints an amount of its own.
+- **No Xsolla secret reaches the page.** The API key and webhook secret are server environment variables. Never log a
+  checkout's `token` or `payStationUrl`.
+- **Sandbox until the user says otherwise.** Payments start in Xsolla's sandbox (test cards, no real money). Never set
+  `GAME_SERVER_XSOLLA_SANDBOX=false` yourself.
+
+### 17.1 Turn it on
+
+Payments are **off** until the four Xsolla credentials are set; with only some of them the server refuses to start and
+names the rest. Only the user can create the Xsolla account, its products and its keys, so build the shop, then give them
+this list. The server README's "Payments" section has the Publisher Account steps, local testing through an HTTPS tunnel
+and the Colyseus Cloud steps.
+
+| Environment variable | Value |
+|---|---|
+| `GAME_SERVER_XSOLLA_PROJECT_ID`, `GAME_SERVER_XSOLLA_MERCHANT_ID` | The Xsolla project and merchant ids |
+| `GAME_SERVER_XSOLLA_API_KEY`, `GAME_SERVER_XSOLLA_WEBHOOK_SECRET` | **Secrets**: environment only, never a committed file or a flag |
+| `GAME_SERVER_XSOLLA_SANDBOX` | `true` (default) or `false` for real charges |
+| `GAME_SERVER_PAYMENTS_CATALOG_FILE` | The products file below |
+
+The webhook URL to paste into Xsolla is `https://<server>/game-server/payments/xsolla/webhook`. Purchase records need
+durable storage: Redis with persistence (`GAME_SERVER_REDIS_URL`), or the admin data folder on a mounted volume when one
+server process runs. Several processes always need Redis.
+
+Products come from the console's Payments page or a file committed beside the server config. The file only creates
+products that do not exist yet, so console edits survive restarts:
+
+```json
+{
+    "format": "web-game-server-payments-catalog/1",
+    "products": [
+        { "productId": "gold-pack", "gameId": "bt-arena", "displayName": "Gold Pack", "kind": "item", "sku": "arena_gold_500", "quantity": 500 },
+        { "productId": "arena-pass", "gameId": "bt-arena", "displayName": "Arena Pass", "kind": "subscription", "planId": "arena_pass_monthly" }
+    ]
+}
+```
+
+`gameId` is a game in the server's `games` registry and the same id the game's network sessions send. `sku` is an Xsolla
+virtual item, `planId` an Xsolla subscription plan. Stop selling a product with `"listed": false`; what players own stays.
+
+### 17.2 The player must be signed in
+
+A purchase belongs to a Discord account, so `startCheckout` and `readEntitlements` need the server's own **Discord
+sign-in** session for this game as `authToken` (`GAME_SERVER_DISCORD_*`; README, "Discord sign-in"). No other auth token
+counts, and a guest gets `signInRequired`. Listing products needs no sign-in, so show the shop to everyone and ask for
+the sign-in at Buy:
+
+1. Send the page to `<server>/game-server/discord/start?returnTo=<the page's URL without a query>`.
+2. The player returns to `returnTo?code=…` (or `?signin=cancelled`, `busy` or `failed`).
+3. `POST <server>/game-server/discord/session` with `{ code, gameId }` answers `{ session: { token, expiresAt, … } }`.
+   That `token` is the `authToken` here, in `startGame` and in `LeaderboardClient`.
+
+### 17.3 The client
+
+`TOOLKIT.PaymentsClient` talks to the server over HTTP and needs no network session, so a menu or shop screen uses it
+alone. Options: `serverUrl` (as in `startGame`), `gameId`, `authToken`, `hubConnection`, `requestTimeoutMs` (8000) and
+`fetchFunction`. No method throws. Every call answers `{ status: "ok", … }` with the answer's fields beside `status`,
+`{ status: "refused", reason, message }`, or `{ status: "notSent", message }` (offline, timeout, rate limit or server
+error). Nothing is queued or retried: the player presses Buy again.
+
+| Member | Use |
+|---|---|
+| `listProducts()` | The game's listed `products`: `productId`, `displayName`, `kind` (`item` / `subscription`) |
+| `startCheckout(productId)` | Starts one purchase → `payStationUrl`, `token`, `sandbox` |
+| `openPayStation(checkout, { mode })` | Shows the payment page and resolves when it closes, with `outcome` `success` / `error` / `closed`. `overlay` (default) covers the game; `popup` is a window the browser may block (`popupBlocked`) |
+| `closePayStation()`, `isPayStationOpen` | Close it from the game; whether one is open |
+| `readEntitlements()`, `entitlements` | Read what the player owns; the last read (`items`, `subscriptions`), or null |
+| `isOwned(productId)`, `isActive(productId)` | Answers from the last read, false before it. An item is owned above quantity 0, a subscription while active |
+| `onChanged(listener)` | Hears the entitlements whenever a read differs from the last (the first read counts); returns a function that removes the listener |
+| `setAuthToken(token)`, `setHubConnection(room)` | The player signed in or out; listen for the server's live notices |
+| `PaymentsClient.isDiscordActivityLaunch()` | True inside a Discord Activity: hide the Buy buttons |
+| `dispose()` | Close the Pay Station and drop every listener |
+
+**A paid order can reach the server after the Pay Station closes.** The client re-reads when the page reports success and
+when it closes; after that only the social hub's `payments:changed` notice triggers a read. Connect the hub, and poll for
+a bounded time as `buyProduct` does below, so a slow webhook never looks like a lost purchase. ESM, loaded on demand so a
+menu pulls in no Babylon code:
+
+```typescript
+import type { Client as ColyseusClient } from '@colyseus/sdk';
+import type {
+    PaymentsClient, PaymentsProduct, PaymentsProductList, PaymentsCheckout, PaymentsEntitlements, PaymentsPayStationResult,
+    PaymentsCallResult, PaymentsRefusalReason
+} from '@babylonjs-toolkit/next';
+
+/** The session server address, the same one passed to startGame. */
+const SERVER_URL: string = 'wss://game.example.com';
+/** The game's registered id, the same one its network sessions send. */
+const GAME_ID: string = 'bt-arena';
+/** The room every signed-in page joins for live notices. */
+const SOCIAL_HUB_ROOM: string = 'social_hub';
+/** Reads made while a paid order is still on its way from Xsolla to the server, and the pause between them. */
+const CONFIRM_READ_COUNT: number = 10;
+const CONFIRM_READ_INTERVAL_MS: number = 3000;
+/** Refusals a Discord sign-in fixes. */
+const SIGN_IN_REASONS: PaymentsRefusalReason[] = ['authRequired', 'signInRequired', 'authRefused'];
+
+/**
+ * How a purchase ended, for the shop's message. "confirming" means Xsolla reported a payment the server has not recorded
+ * yet: show "Payment received, your item is on its way", never an error and never a second Buy.
+ */
+export type PurchaseResult = 'owned' | 'confirming' | 'closed' | 'paymentFailed' | 'signInNeeded' | 'unavailable';
+
+/** The one client of the page, created on first use. */
+let clientPromise: Promise<PaymentsClient> | null = null;
+
+/**
+ * Imports the light client module and creates the client.
+ * @returns The client.
+ */
+async function createPaymentsClient(): Promise<PaymentsClient> {
+    const clientModule: typeof import('@babylonjs-toolkit/next/paymentsclient') = await import('@babylonjs-toolkit/next/paymentsclient');
+    return new clientModule.PaymentsClient({ serverUrl: SERVER_URL, gameId: GAME_ID });
+}
+
+/**
+ * Returns the page's one payments client, created on first use.
+ * @returns The client.
+ */
+export function getPaymentsClient(): Promise<PaymentsClient> {
+    if (clientPromise == null) clientPromise = createPaymentsClient();
+    return clientPromise;
+}
+
+/**
+ * Call when the player signs in: sends their session from now on, listens for live grants and reads what they own.
+ * @param sessionToken The server's Discord session token.
+ */
+export async function connectPlayer(sessionToken: string): Promise<void> {
+    const client: PaymentsClient = await getPaymentsClient();
+    client.setAuthToken(sessionToken);
+    await client.readEntitlements();
+    try {
+        const colyseusModule: typeof import('@colyseus/sdk') = await import('@colyseus/sdk');
+        const hubClient: ColyseusClient = new colyseusModule.Client(SERVER_URL);
+        hubClient.auth.token = sessionToken;
+        client.setHubConnection(await hubClient.joinOrCreate(SOCIAL_HUB_ROOM));
+    } catch (error) {
+        console.warn('Live purchase notices are off; purchases still appear when the shop re-reads.', error);
+    }
+}
+
+/**
+ * Reads the products the shop shows.
+ * @returns The products, empty when they could not be read.
+ */
+export async function loadShopProducts(): Promise<PaymentsProduct[]> {
+    const client: PaymentsClient = await getPaymentsClient();
+    const answer: PaymentsCallResult<PaymentsProductList> = await client.listProducts();
+    return (answer.status === 'ok') ? answer.products : [];
+}
+
+/**
+ * Keeps reading until the server has recorded a paid order, for a bounded time.
+ * @param client The payments client.
+ * @param hasArrived Whether a change was already heard.
+ * @returns True once the purchase shows in the player's entitlements.
+ */
+async function waitForGrant(client: PaymentsClient, hasArrived: () => boolean): Promise<boolean> {
+    for (let readIndex: number = 0; readIndex < CONFIRM_READ_COUNT && !hasArrived(); readIndex++) {
+        await new Promise<void>((resolve: () => void) => { setTimeout(resolve, CONFIRM_READ_INTERVAL_MS); });
+        if (!hasArrived()) await client.readEntitlements();
+    }
+    return hasArrived();
+}
+
+/**
+ * Sells one product: checkout, Pay Station, then waits for the server to record the order. Call it from the Buy click.
+ * @param productId The product to buy.
+ * @returns How it ended. Unlock nothing from this: the shop and the game read isOwned / isActive.
+ */
+export async function buyProduct(productId: string): Promise<PurchaseResult> {
+    const client: PaymentsClient = await getPaymentsClient();
+    // The first read counts as a change, so make it before listening for the purchase.
+    const ownedBefore: PaymentsCallResult<PaymentsEntitlements> = await client.readEntitlements();
+    if (ownedBefore.status === 'refused' && SIGN_IN_REASONS.includes(ownedBefore.reason)) return 'signInNeeded';
+    if (ownedBefore.status !== 'ok') return 'unavailable';
+
+    let hasChanged: boolean = false;
+    const stopListening: () => void = client.onChanged(() => { hasChanged = true; });
+    try {
+        const checkout: PaymentsCallResult<PaymentsCheckout> = await client.startCheckout(productId);
+        if (checkout.status !== 'ok') return 'unavailable';
+        const payStation: PaymentsCallResult<PaymentsPayStationResult> = await client.openPayStation(checkout, { mode: 'overlay' });
+        if (payStation.status !== 'ok') return 'unavailable';
+        if (payStation.outcome === 'error') return 'paymentFailed';
+        if (payStation.outcome === 'closed') return hasChanged ? 'owned' : 'closed';
+        return (await waitForGrant(client, () => hasChanged)) ? 'owned' : 'confirming';
+    } finally {
+        stopListening();
+    }
+}
+```
+
+Connect the screen once, then draw ownership from the client, so a purchase, a refund and a grant made in the admin
+console all update it the same way:
+
+```typescript
+const payments: PaymentsClient = await getPaymentsClient();
+payments.onChanged(() => { hasArenaPass = payments.isActive('arena-pass'); refreshShop(); });
+```
+
+In React, subscribe in an effect and call the function `onChanged` returned in its cleanup. UMD (classic
+`babylon.toolkit.js`) has the same class with no import: `new TOOLKIT.PaymentsClient({ serverUrl, gameId, authToken })`.
+three.js games import the same client from `@threejs-toolkit/next/paymentsclient`, and its types from
+`@threejs-toolkit/next/networking`. An install where the `paymentsclient` import does not resolve is older than this
+feature: update the toolkit package.
+
+### 17.4 Design the shop around what the server does
+
+- **Items stack and are never spent.** `quantity` is everything bought and granted, minus refunds; there is no consume
+  call. Sell permanent things (skins, maps, characters, a pass). A spendable currency also needs a trusted record of what
+  was spent, which the server does not keep: say so to the user before designing one, and never track the spending in the
+  browser.
+- **Subscriptions run to their expiry.** A cancelled subscription has `status: "canceled"` and stays active until
+  `expiresAt`. Gate on `isActive`, never on `status`.
+- **Refunds and chargebacks take the item back.** `onChanged` hears it: handle an item that stops being owned while it is
+  equipped.
+- **Online, never trust a player's claim to own something.** A networked property or RPC that says "I own this" can be
+  forged. Cosmetics may accept that risk. Anything that affects play is checked by a trusted process (a dedicated session
+  or your backend) with `GET /game-server/admin/api/payments/players/<URL-encoded discord:id>?gameId=<game>` and an
+  API key that holds `payments.view`. That key never goes into a page or an exported scene.
+- **Buying is not offered inside a Discord Activity.** `startCheckout` answers `unavailableInActivity` there because
+  Discord requires its own store. Entitlements still read, so what a player bought on the web works in the Activity.
+- **Pause and mute the game while the Pay Station is open**; the client does not. The overlay sits above every game layer
+  and closes with its button, or with Escape while the focus is outside Xsolla's page. That page takes mouse, touch and
+  keyboard, not a gamepad: on a pad-driven menu, say so beside Buy and map B to `closePayStation()`.
+- **Show the shop only when the server sells something:** `GET /game-server/info?gameId=<game>` answers `payments: true`
+  when payments are on and that game has a listed product.
+
+| Refusal `reason` | What the shop does |
+|---|---|
+| `authRequired`, `signInRequired`, `authRefused` | Offer the Discord sign-in (`authRefused`: the session expired or belongs to another game) |
+| `productUnknown` | Reload the product list; the product was unlisted |
+| `checkoutFailed` | "Checkout is unavailable right now"; the admin reads the cause in `message` and on the console's Status tab |
+| `popupBlocked` | Open it again from a click, or use the overlay |
+| `unavailableInActivity` | "Buy on the web version" |
+| `banned`, `notOnPrivateDemoList` | Say that this account cannot buy here |
+| `gameIdRequired`, `invalidRequest` | A bug in the game: a missing or malformed `gameId` or product id |
+
+### 17.5 Test it
+
+Run the shop against a local server in sandbox mode with the user's Xsolla sandbox project. The webhook must reach the
+server over public HTTPS, so a local purchase needs a tunnel: ask the user before opening one, and never make a real
+purchase. Without credentials, pass a stub `fetchFunction` that answers the routes above and check each refusal, a late
+grant, a refund and the Activity case, then tell the user the sandbox purchase is still owed. The server logs
+`payments is on in Xsolla sandbox mode (no real money moves)` at start, and the console's Payments › Status tab shows the
+mode, the last webhook and the last failure.

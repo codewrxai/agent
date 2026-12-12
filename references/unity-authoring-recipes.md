@@ -1397,7 +1397,8 @@ few lines in a script component:
 
 | Unity service | Babylon-side version |
 |---|---|
-| In-App Purchasing, LevelPlay ads | Web payments / ad SDKs (`project-installer.md`) |
+| In-App Purchasing | `TOOLKIT.PaymentsClient` and the Web Game Server's Xsolla checkout (`networking.md` §17) |
+| LevelPlay ads | Web ad SDKs (`project-installer.md`) |
 | Unity Gaming Services Multiplayer, Netcode for GameObjects, Mirror, Photon | Babylon Toolkit Networking (`networking.md`) — author `NetworkObject` / `NetworkTransform` / `NetworkRigidbody` from the exporter's built-in components (Add Component → Babylon Toolkit → Content Components → Network), never Unity's netcode components |
 | Vivox, Cloud Save, Remote Config | Web backends, WebRTC / WebSocket services |
 | Localization | DOM/React i18n (`ui-design-system.md`, `react-framework.md`) |

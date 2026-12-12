@@ -32,7 +32,7 @@ them and never repeats them. What it adds is the web app, the bridge and the rul
 | UnrealTemplate | `StarterProjects/UnrealTemplate` | The React web app: `UnrealSceneViewer` in `/play`, `FrameMessageBus`, the scene list, a mock game |
 | UnrealToolkit plugin | `UnrealToolkit/Plugins/UnrealToolkit` in the public repo https://github.com/codewrxai/UnrealToolkit | Runtime module `UnrealToolkit`: the Blueprint and C++ message bus inside the game, its page shim, the optional intro shell |
 | Test project | `UnrealToolkit/TestProject` (same repo) | A small C++ project with three test levels and an echo actor (`AWebMessageEchoActor`), used to test and package the bridge |
-| Tools | `UnrealToolkit/Tools/build-level.sh` + `build_level.py`, `package-wasm.sh`, `serve-export.sh` (same repo) | Headless level building from a JSON scene file (any project), and the packaging and serving commands for the test project, repeatable |
+| Tools | `UnrealToolkit/Tools/build-level.sh` + `build_level.py`, `package-wasm.sh`, `serve-export.sh` (same repo) | Headless level building from a JSON scene file (any project; a companion project through `codewrx unreal build-level` / `unreal_project` `build_level`, §8), and the packaging and serving commands for the test project, repeatable |
 | Desktop Client Bridge | `codewrx unreal …` in a terminal; the App Builder's `unreal_*` tools through the paired helper | The companion Unreal project, its editor's MCP server, packaging and serving — one path for both clients (§14) |
 | Engine | UE 5.9 installed build (on this Mac `/Volumes/External/UnrealEngine/UE_5.9`) | `RunUAT.sh BuildCookRun -platform=Wasm`, `serve.py`, the Wasm docs and skills, the editor's MCP server and toolsets |
 
@@ -363,13 +363,21 @@ automation tests run headless with `-ExecCmds="Automation RunTests UnrealToolkit
 
 ### Build a level headless
 
-With a companion project's editor open, build levels through its MCP tools instead (§14). With no editor open, an
-agent builds and edits levels with no editor window and no GPU: it writes a **scene file** (JSON) and runs
-`UnrealToolkit/Tools/build-level.sh`, which runs `UnrealToolkit/Tools/build_level.py` in `UnrealEditor-Cmd -run=pythonscript
--nullrhi` (about 15 seconds). The tools are in the public repo; for another project copy `Tools/` from it and pass the
-project's `.uproject`. The project's editor modules must be compiled first (§3; a commandlet with stale modules exits).
+An agent builds and edits levels with no editor window and no GPU: it writes a **scene file** (JSON), and
+`UnrealToolkit/Tools/build_level.py` builds it in `UnrealEditor-Cmd -run=pythonscript -nullrhi` (about 15 seconds).
+
+- **A companion project (§14) — through the bridge.** `codewrx unreal build-level <abs>/scene.json [--overwrite]` in a
+  terminal; `unreal_project` `build_level` with the scene object in the App Builder. The result's first line is
+  `Headless (no editor window): …`; the verdict is the `BUILDLEVEL DONE` line. A first headless run builds the
+  project's editor modules first, and stale modules are rebuilt once.
+- **Any other project — `build-level.sh`.** The tools are in the public repo; for another project copy `Tools/` from
+  it and pass the project's `.uproject`. The project's editor modules must be compiled first (§3; a commandlet with
+  stale modules exits).
+- **One project, one engine process.** A headless job is refused (`OPEN_EDITOR`) while any Unreal Editor or
+  `UnrealEditor-Cmd` holds the project. With an editor open, build through its MCP tools (§14), or stop it first.
 
 ```bash
+codewrx unreal build-level <abs>/scene.json [--overwrite]                          # the current companion project
 sh UnrealToolkit/Tools/build-level.sh <abs>/scene.json [<abs>/<Project>.uproject]   # default: the test project
 ```
 
@@ -405,7 +413,9 @@ sh UnrealToolkit/Tools/build-level.sh <abs>/scene.json [<abs>/<Project>.uproject
   (`/Game/…/BP_Name.BP_Name_C`) actor, with `properties` set by snake_case name.
 - **`"mode": "replace"`** (default) starts from an empty level, creating it if needed. **`"mode": "edit"`** keeps the
   level's actors: an actor whose `name` matches an existing label replaces it, and `"remove": ["Label", …]` deletes
-  actors. Running the same scene file again gives the same level, so iterate by editing the file.
+  actors. Running the same scene file again gives the same level, so iterate by editing the file. Through the bridge,
+  `replace` over a level whose `.umap` exists is refused (`EXISTING_LEVEL`, nothing runs) unless `overwrite: true`
+  (`--overwrite`) is sent, which asks the user first (`--yes` locally); `edit` needs no flag.
 - **Cooked by default:** the level is added to `MapsToCook` (`"cook": false` to skip), so the next package includes it.
 - **No SkyAtmosphere:** the web renderers draw it only through a sky mesh with an IsSky material and otherwise print an
   on-screen warning. Height fog gives the sky its colour, and the sky light captures once at load.
@@ -415,7 +425,12 @@ sh UnrealToolkit/Tools/build-level.sh <abs>/scene.json [<abs>/<Project>.uproject
 - **Then:** package (below), serve, and open `…/index.html?args=/Game/Maps/Lvl_Arena`; capture it with `bt-cdp.mjs` and
   judge it. For a level that needs more than the scene file covers (landscape, foliage, Blueprint graphs, sequences),
   write an editor Python script in the same style (`unreal.EditorActorSubsystem`, `unreal.LevelEditorSubsystem`,
-  `unreal.EditorAssetLibrary`) and run it with the same `UnrealEditor-Cmd … -run=pythonscript -script=<abs>.py
+  `unreal.EditorAssetLibrary`). On a companion project the bridge runs it headless:
+  `codewrx unreal run-script <abs>/script.py [--timeout <s>] --yes`, or `unreal_project` `run_script` with the
+  `source` (`timeoutSeconds` 10–3600, default 600) — both need **Allow scripts**. A fixed runner runs the script and
+  prints `BRIDGESCRIPT DONE ok`, or the traceback as `BRIDGESCRIPT TRACE` lines and then `BRIDGESCRIPT DONE failed`;
+  that line is the verdict, never the exit code. The output is the script's `LogPython` lines (`print`,
+  `unreal.log`). On another project run it with the same `UnrealEditor-Cmd … -run=pythonscript -script=<abs>.py
   -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities -unattended -nosplash -nullrhi` command.
   `UnrealToolkit/TestProject/Scripts/build_test_levels.py` is a worked example.
 
@@ -564,13 +579,37 @@ carries none of it. There is one path for both clients, run by the same helper c
 | Claude Code (or any terminal agent) | `codewrx unreal …` | `.mcp.json` (direct), or `codewrx unreal call` (tiered, same as the App Builder) |
 | The App Builder | the Desktop Client Bridge tools `unreal_*` | `unreal_tools` / `unreal_call`, relayed by the paired helper |
 
+### Three ways to run Unreal
+
+| Way | When | Claude Code | App Builder |
+|---|---|---|---|
+| **Headless** (the default) | Always, unless the user asks to watch or to use their open editor. Level builds and editor scripts run with **no editor at all**; live tools and captures use a **hidden editor** (nothing on screen) | `codewrx unreal build-level <abs>/scene.json [--overwrite]`, `codewrx unreal run-script <abs>/script.py [--timeout <s>] --yes`; `codewrx unreal editor start` (hidden) | `unreal_project` `build_level` (`scene`, `overwrite`) / `run_script` (`source`, `timeoutSeconds`); `unreal_editor` `start` with no `window` (hidden) |
+| **Visible** | The user asks to watch, or live tools are needed and the hidden editor is unavailable (`HIDDEN_UNAVAILABLE`) | `codewrx unreal editor start --window visible`; `codewrx unreal editor switch --window visible\|hidden` | `unreal_editor` `start` with `window: "visible"`; `switch` with `window` |
+| **Take over** | The user asks, or their project is already open in an editor they opened | `codewrx unreal editor takeover [<Name> \| --path <abs>.uproject] --yes` | `unreal_editor` `takeover` with `name` (`path` only to tell two same-named projects apart); asks first |
+
+- **Say which way you run** — one line to the user before the work: headless, hidden editor, visible editor, or
+  their open editor. Every result starts with the same line: `Headless (no editor window): …`,
+  `Unreal Editor ready — hidden window (nothing on screen), MCP on port N.`,
+  `Unreal Editor ready — visible window, MCP on port N.` or `Unreal Editor ready — your open editor, MCP on port N.`
+- **One project, one engine process.** `build_level` and `run_script` are refused with `OPEN_EDITOR` while any
+  `UnrealEditor` or `UnrealEditor-Cmd` process has the project's `.uproject` open — the bridge's own hidden or visible
+  editor, the user's editor, or another headless job. With an editor open, use its tools (`unreal_tools` /
+  `unreal_call`), or close or stop it, then run the job again.
+- **Replace needs overwrite.** Scene `mode: "replace"` over a level that already exists is refused with
+  `EXISTING_LEVEL` and nothing runs. Send `overwrite: true` (`--overwrite`), which asks the user first, or use
+  `mode: "edit"` to keep the level's actors.
+- **Headless gives no image** — look at it packaged and served (§8, `bt-cdp.mjs`), or with a hidden editor's capture
+  (`SceneCaptureToolset.SceneCaptureToolset.Capture`, below).
+- **Tiers:** `run_script` is **scripts** (Allow scripts; `--yes` locally); `build_level` with `overwrite` and
+  `takeover` are **consent**; every other `build_level`, and `status`, `start`, `stop` and `switch`, are **allowed**.
+
 ### The companion project
 
 ```bash
 codewrx unreal engines                               # the engines found (launcher folders, Install.ini, registry)
-codewrx unreal create MyGame [--origin <url>]…       # create, build, test, make current, open the editor with MCP
+codewrx unreal create MyGame [--origin <url>]…       # create, build, test, make current, start the hidden editor with MCP
 codewrx unreal adopt <abs>/Game.uproject             # add the same to an existing project
-codewrx unreal list | status | open <Name>           # the projects; the current one, its editor and export server
+codewrx unreal list | status | open <Name>           # the projects; the current one, every open Unreal project, the export server
 codewrx unreal origins <url>…                        # let more web origins embed the current project's game
 ```
 
@@ -593,23 +632,55 @@ What `create` writes and runs, in order:
 | `Config/DefaultEditorPerProjectUserSettings.ini` | `[/Script/ModelContextProtocol.ModelContextProtocolSettings]` `ServerPortNumber=<port>` (the first free port from **8000**), `bAutoStartServer=True`, `bEnableToolSearch=False` (every tool listed by its full name) |
 | `Platforms/Wasm/Config/WasmEngine.ini` | `r.AllowOcclusionQueries=False`; `IntroShellScript=shell/unreal-toolkit-shell.js` (§11) |
 | Plugin, build, level, tests | Downloads `Plugins/UnrealToolkit` (§3 step 2), builds the editor, builds `Lvl_Start`, runs the `UnrealToolkit` tests — the two TestProject-bound Level tests are reported not applicable (§3 step 6) |
-| Finish | The project becomes current and its editor opens with the MCP server |
+| Finish | The project becomes current and its editor starts **hidden** with the MCP server — never a window. Where the hidden editor is unavailable the editor is left stopped and the result ends: `The editor was not started — headless jobs need no editor; start it with window "visible" to watch.` |
 
 `adopt` writes the same into an existing project after a full backup (restored if any step fails), builds `Lvl_Start`
-only when the project has no `GameDefaultMap`, and makes it current only when it lives in the `Unreal/` folder. In the
-App Builder, adopt asks the user first.
+only when the project has no `GameDefaultMap`, and makes it current only when it lives in the `Unreal/` folder. It ends
+like `create`: the editor hidden, or not started. In the App Builder, adopt asks the user first.
 
 ### Start the editor and connect
 
 ```bash
-codewrx unreal editor start      # connect, or launch and wait (up to 10 min) for the MCP server
-codewrx unreal editor stop       # SIGTERM, 60 s, then SIGKILL (UE 5.9.0 on macOS can hang in teardown)
+codewrx unreal status                                   # the current project, and every open Unreal project
+codewrx unreal editor start [--window hidden|visible]   # connect, or launch (default hidden) and wait (up to 10 min) for MCP
+codewrx unreal editor switch --window hidden|visible    # save the levels, reopen the bridge's editor with that window
+codewrx unreal editor takeover [<Name> | --path <abs>.uproject] --yes   # the user's open editor, driven with MCP
+codewrx unreal editor stop | status                     # stop only an editor the bridge launched: SIGTERM, 60 s, then
+                                                        # SIGKILL (UE 5.9.0 on macOS can hang in teardown); or report it
 ```
 
 - `start` first tries the port recorded in `DefaultEditorPerProjectUserSettings.ini`; if nothing answers it launches
   `UnrealEditor <uproject> -ModelContextProtocolStartServer -ModelContextProtocolPort=<port> -unattended -nosplash`
-  detached, on the recorded port when free, else the first free port from 8000 (written back). An editor the user
-  opened without MCP is reported, not killed.
+  detached, on the recorded port when free, else the first free port from 8000 (written back).
+- **Hidden** (the default) is the same launch plus **`-RenderOffScreen`**: no window on screen, every MCP tool, and
+  `SceneCaptureToolset.SceneCaptureToolset.Capture` works — the capture tools register a few seconds after the port
+  opens, so list them again if they are missing at first. Proven on **macOS** only (`open -g -j -n` still shows a
+  window); elsewhere a hidden start is refused with `HIDDEN_UNAVAILABLE` and never falls back to a window — start it
+  with `--window visible` (`window: "visible"`) when the user wants to see it; headless level builds and scripts
+  still run with no window.
+- **The bridge's own editor.** Every bridge launch writes `Saved/Bridge/editor.json` (pid, port, window, `.uproject`,
+  launch arguments). A later helper run — the next `codewrx unreal` call — treats that editor as the bridge's only
+  while a live process has the recorded pid and its command line carries the `.uproject`,
+  `-ModelContextProtocolStartServer`, `-ModelContextProtocolPort=<port>` (and `-RenderOffScreen` when hidden);
+  otherwise the record is dropped and the editor stays the user's. So `editor start`, `editor switch` and
+  `editor stop` work across separate calls.
+- **`switch`** works only on the bridge's own editor (`SWITCH_NOT_OURS` otherwise — use `takeover`). It saves the
+  levels first (`EditorToolset.LevelToolset.SaveCurrentLevel`), waiting up to 5 min while a freshly started editor
+  is busy with its start-up slow task, then restarts the editor with the other window; when the save fails the
+  editor keeps running as it was. A switch takes about 1.5 minutes on this Mac (save, the 60 s quit wait and kill,
+  relaunch).
+- **`takeover`** is for an editor the user opened, on any open project (not only the current one; with no name, the
+  one open editor without its MCP server), and asks first. A companion project opened by hand usually serves MCP by
+  itself (`bAutoStartServer=True`), so takeover just connects (`… — your open editor, MCP on port N.`). For an editor
+  with no MCP server the bridge **never closes it**: it waits (up to 30 min) for the user to save and close it, adopts
+  the project if it is not a companion (full backup), then reopens it **visible** with MCP. A cancel or timeout
+  changes nothing. A headless `UnrealEditor-Cmd` job is never a takeover target.
+- **`stop`** stops only the bridge's own editor (launched in this run, or a launch record that still matches the live
+  process) and never signals one the user opened. Such an editor is reported, not killed — to drive it, use
+  `takeover`.
+- **Open projects.** `codewrx unreal status` lists every Unreal project open in an engine process (editor or headless
+  job) with its path, MCP state, who opened it and whether it is a companion; the App Builder hears of them by name
+  only, never a path.
 - The endpoint is **`http://127.0.0.1:<port>/mcp`** (streamable HTTP, JSON-RPC 2.0). Claude Code negotiates the
   server's newest protocol (`2026-07-28`) and works; it shows each tool with underscores for the dots, e.g.
   `mcp__unreal-editor__EditorToolset_LevelToolset_GetCurrentLevel`.
@@ -688,7 +759,8 @@ tiers are Claude Code's own permission prompts — treat delete, overwrite and e
    not** — a larger one is replaced by a sentence asking for a smaller capture. `CaptureEditorViewport` takes no size
    (the viewport's own), so prefer `Capture`. Locally, `codewrx unreal call … --out shot.png` saves the image.
 
-With the editor open, use the tools rather than the headless scene-file route of §8 on the same project.
+With the editor open, use the tools: a headless job on the same project is refused while it runs (one project, one
+engine process).
 
 ### Package and serve
 
@@ -735,16 +807,17 @@ one message and start no job.
 
 | Tool | Does |
 |---|---|
-| `unreal_project` | `list`, `status`, `create` (name), `open`, `adopt` (absolute `.uproject` path; asks first), `origins` (a list of origins) |
-| `unreal_editor` | `status`, `start`, `stop` the current project's editor with its MCP server |
+| `unreal_project` | `list`, `status`, `create` (name; ends with the hidden editor), `open`, `adopt` (absolute `.uproject` path; asks first), `origins` (a list of origins), `build_level` (a `scene` object, headless; `overwrite: true` asks first), `run_script` (Python `source`, headless; `timeoutSeconds` 10–3600, default 600; needs Allow scripts) |
+| `unreal_editor` | `status`, `start` (`window` `hidden` — the default — or `visible`), `switch` (`window`; only the bridge's own editor), `takeover` (any open project by `name`, or `path` for two same-named projects; asks first), `stop` (only the bridge's own editor) — the current project's editor with its MCP server |
 | `unreal_tools` | The editor's tools with exact names, schemas, access modes and tiers; filter with `toolset` |
 | `unreal_call` | One editor tool by exact name with a JSON `arguments` object; returns text and, for a capture, the image in the chat |
 | `unreal_package` | Package the current project for Wasm, then the module audit |
 | `unreal_serve` | `start`, `stop`, `status` the export server |
-| `bridge_job` | Wait on (up to 90 s per call), check or cancel a job — `create`, `editor start` and `package` outlive the first wait |
+| `bridge_job` | Wait on (up to 90 s per call), check or cancel a job — `create`, `build_level`, `run_script`, `editor start`, `switch`, `takeover` and `package` outlive the first wait |
 
-Work on the current project: create or open it, start the editor, list, build, save, capture, package, serve, then set
-`VITE_SCENE_BASE_URL` / `VITE_SCENE_LIST` in the web app and play `/play` in the preview.
+Work on the current project: create or open it, build headless (`build_level`, `run_script`) or start the editor and
+list, build, save, capture; then package, serve, set `VITE_SCENE_BASE_URL` / `VITE_SCENE_LIST` in the web app and play
+`/play` in the preview.
 
 ## 15. Checklist
 
@@ -755,9 +828,12 @@ Work on the current project: create or open it, start the editor, list, build, s
 - [ ] Editor control runs through a companion project (§14): the MCP plugins are editor-only, `BlockedNames` lists the
       refused toolsets, `.mcp.json` sits in the local working folder only, and the package's module audit is clean.
 - [ ] The export is served in place with the §9 headers — never copied into the web app.
-- [ ] Levels are built through the editor's MCP tools when a companion editor is open (§14), otherwise headless from a
-      scene file (`build-level.sh`, §8), and checked in the browser after packaging — never by asking the user to open
-      the editor.
+- [ ] Unreal runs **headless by default** (§14): no editor window unless the user asks to watch or to use their open
+      editor; the user is told in one line which way it runs, and a level is replaced only with `overwrite` (asks first).
+- [ ] Levels are built headless from a scene file — `codewrx unreal build-level` / `unreal_project` `build_level` on a
+      companion project, `build-level.sh` on any other (§8) — or through the editor's MCP tools when an editor holds
+      the project (headless jobs are refused then, §14), and checked in the browser after packaging — never by asking
+      the user to open the editor.
 - [ ] Every level the game opens is in `MapsToCook`; scene URLs are `…/index.html?args=/Game/<level>`.
 - [ ] React and the game talk only through `GameManager.EventBus` (`OnMessage`, `PostMessage`, `Request`) and the
       Blueprint nodes; the page never calls a Blueprint function by name.
