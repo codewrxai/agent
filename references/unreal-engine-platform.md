@@ -334,7 +334,7 @@ arrive as numbers or `BigInt` and reads the heap through the module's current vi
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `AllowedOrigins` | empty | Origins of the pages allowed to embed the game, for example `+AllowedOrigins="http://localhost:5173"` (quoted: unquoted, the value is cut at `//`). Empty: only the game page's own origin. `*` allows any page and is **refused in Shipping builds**. An origin is `scheme://host[:port]`, no path |
+| `AllowedOrigins` | empty | Origins of the pages allowed to embed the game, for example `+AllowedOrigins="http://localhost:5173"` (quoted: unquoted, the value is cut at `//`). Empty: only the game page's own origin. `*` allows any page and is **refused in Shipping builds**. An origin is `scheme://host[:port]`, no path. A subdomain pattern `scheme://*.domain` (for example `https://*.webcontainer-api.io`, no port) is honoured in Development packages only: at start-up the game resolves it against its real parent (`location.ancestorOrigins[0]`) and keeps only that exact origin; Shipping drops it like `*` |
 | `RequestTimeoutSeconds` | 5 | How long **Request Message** waits before `On Timeout` |
 | `bForwardLoadEvents` | true | Forward `ue-progress` / `ue-ready` / `ue-exit` / `ue-error` to the host (§4) |
 | `bHandleOpenLevelRequests` | true | Open levels on `bridge:open-level` and post `bridge:level-changed` (§8) |
@@ -458,7 +458,13 @@ server sends every header the game needs:
 ```bash
 python3 <UE>/Engine/Platforms/Wasm/Build/Tools/web/serve.py --root <OutputFolder>/Wasm --port 8900
 sh UnrealToolkit/Tools/serve-export.sh            # the same for the test project, http://localhost:8900/index.html
+python3 UnrealToolkit/Tools/serve.py --root <OutputFolder>/Wasm --port 8900 \
+  --allow-origin https://*.webcontainer-api.io    # repeatable: exact origins or scheme://*.domain
 ```
+
+`UnrealToolkit/Tools/serve.py` is the engine's server plus `--allow-origin`: it answers CORS (`Access-Control-Allow-Origin`,
+`Vary: Origin`) and, on a preflight that asks, `Access-Control-Allow-Private-Network: true` only to loopback and the
+allowed origins — nothing extra to any other page. `package-wasm.sh` and `serve-export.sh` copy it into `Export/`.
 
 Then point the web app at it and list its levels (or put both in a `.env.<mode>` file and run `npx vite --mode <mode>`;
 `.env.firstperson` is an example for an export of Unreal's First Person template):
@@ -516,7 +522,7 @@ an iframe **both** pages must be isolated (`Engine/Platforms/Wasm/Docs/Deploy.md
 | Where | Header or attribute |
 |---|---|
 | The web app (`vite.config.ts` in dev and preview; your host in production) | `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless` (or `require-corp`) |
-| The frame (`src/unreal/system/viewer.tsx`) | `allow="cross-origin-isolated; fullscreen; gamepad; autoplay"` |
+| The frame (`src/unreal/system/frame.ts`, used by `viewer.tsx`) | `allow="cross-origin-isolated; fullscreen; gamepad; autoplay; loopback-network; local-network-access"` — the last two let a preview on another host (a WebContainer App Builder) frame an export on `localhost`; Chrome may ask the user for local network access once |
 | The export's host, every file | `Cross-Origin-Resource-Policy: cross-origin`, plus COOP / COEP on `index.html` and `sw.js`; byte ranges answered 206; no on-the-fly compression of containers, wasm or scripts; `Content-Type: application/wasm` for `.wasm`. On another origin than the page, also `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers: Content-Range` |
 
 Without `Cross-Origin-Resource-Policy: cross-origin` the browser blocks the frame **with no message**. `serve.py` sends
@@ -783,7 +789,9 @@ codewrx unreal serve start       # serve it in place; stop | status
     reached the game (the inert engine defaults `MeshModelingToolset*`, `ToolsetCore` and `PythonScriptPluginPreload`
     are exempt).
 - First package about **3.5 minutes**, warm about **1 minute** on this Mac. Save every changed level first.
-- **Serve** runs the engine's `serve.py` on `Export/Wasm` in place (never copied) on the first free port from
+- **Serve** runs `serve.py` on `Export/Wasm` in place (never copied) — the project's UnrealToolkit copy
+  (`Tools/serve.py`, which takes `--allow-origin`) when it has one, else the engine's — with every companion origin
+  and, for a WebContainer pairing, the preview pattern as `--allow-origin`, on the first free port from
   **8900**, detached, recorded in `Saved/Bridge/serve.json` (the CLI and the helper share it; log
   `Saved/Logs/BridgeServe.log`).
 - The package result names the web app's settings — the scene names are the level names without `Lvl_`:
@@ -794,10 +802,15 @@ codewrx unreal serve start       # serve it in place; stop | status
   npm run dev
   ```
 
-- **Origins.** In the App Builder the preview's parent page is the App Builder itself, so `AllowedOrigins` must name
-  the **App Builder's own origin** — `http://localhost:5173` locally, the deployed origin in production. `create`
-  writes every paired App Builder's origin; add others with `codewrx unreal origins <url>` (or `unreal_project`
-  `origins`) and **package again** — the export reads them from its packaged config.
+- **Origins.** On a Nodepod App Builder the preview's parent page is the App Builder itself, so `AllowedOrigins`
+  must name the **App Builder's own origin** — `http://localhost:5173` locally, the deployed origin in production. On a
+  **WebContainer App Builder** the preview runs on its own `*.webcontainer-api.io` host, which changes between
+  sessions: when the paired App Builder reports `webcontainer`, the helper also writes `https://*.webcontainer-api.io`
+  into a new companion's origins (Development packages only — Shipping never trusts it) and passes it to `serve.py`.
+  `create` writes every paired App Builder's origin; add others with `codewrx unreal origins <url>` (or
+  `unreal_project` `origins`) and **package again** — the export reads them from its packaged config. An export
+  packaged before the pattern existed stays silent in the preview; the template's console message names the page's
+  origin and the re-package fix.
 
 ### On the App Builder — the Desktop Client Bridge tools
 

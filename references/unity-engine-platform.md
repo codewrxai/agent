@@ -303,7 +303,7 @@ proxied.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `AllowedOrigins` | empty | Origins of the pages allowed to embed the player, for example `http://localhost:5173`. Empty: only the game page's own origin. `*` is **refused in release players** |
+| `AllowedOrigins` | empty | Origins of the pages allowed to embed the player, for example `http://localhost:5173`. Empty: only the game page's own origin. `*` is **refused in release players**. A subdomain pattern `scheme://*.domain` (for example `https://*.webcontainer-api.io`, no port) is honoured in development players only: the jslib resolves it once against its real parent (`location.ancestorOrigins[0]`) and keeps only that exact origin; release players drop it. `WebGLPlayerBuild.cs` adds `https://*.webcontainer-api.io` to development builds — a WebContainer App Builder's preview runs on such a host — and removes it otherwise |
 | `RequestTimeoutSeconds` | 5 | How long `Request` waits before `TimeoutException` |
 | `ForwardLoadEvents` | true | Post `OnLoadComplete` once connected |
 | `HandleOpenLevelRequests` | true | Open scenes on `bridge:open-level` and post `bridge:level-changed` (§9) |
@@ -366,6 +366,7 @@ The output folder is **served where it is**, never copied into `public/` or `src
 ```bash
 node UnityToolkit/Tools/serve-export.mjs                       # serves UnityToolkit/Export on http://localhost:8960
 node UnityToolkit/Tools/serve-export.mjs --root <OutputFolder> --port 8975
+node UnityToolkit/Tools/serve-export.mjs --allow-origin https://*.webcontainer-api.io   # repeatable: exact origins or scheme://*.domain
 ```
 
 Then point the web app at it and list its scenes (or put both in a `.env.<mode>` file and run
@@ -385,14 +386,16 @@ be in the build's `AllowedOrigins`.
 
 | Where | Header or attribute |
 |---|---|
-| The frame (`src/unity/system/frame.ts`) | `allow="fullscreen; gamepad; autoplay; cross-origin-isolated"` |
+| The frame (`src/unity/system/frame.ts`) | `allow="fullscreen; gamepad; autoplay; cross-origin-isolated; loopback-network; local-network-access"` — the last two let a preview on another host (a WebContainer App Builder) frame a build on `localhost`; Chrome may ask the user for local network access once |
 | The build's host, every file | `Cross-Origin-Resource-Policy: cross-origin` — without it the browser blocks the frame with no message |
 | `.wasm` / `.js` | `Content-Type: application/wasm` / `application/javascript` |
 | Gzip (`*.gz`) / Brotli (`*.br`) build | `Content-Encoding: gzip` / `br` and the type of the file inside (`*.wasm.br` → `application/wasm`); Brotli only over HTTPS or `localhost` |
 | A multithreaded build | COOP `same-origin` and COEP `require-corp` on the build's own `index.html` too |
-| The build on another origin than the page | `Access-Control-Allow-Origin` for the page's origin |
+| The build on another origin than the page | `Access-Control-Allow-Origin` and `Vary: Origin` for the page's origin, and `Access-Control-Allow-Private-Network: true` on a preflight that asks — only for allowed origins, never `*` |
 
-`serve-export.mjs` sends all of this (plus `Cache-Control: no-store` while iterating). A host that cannot set
+`serve-export.mjs` sends all of this (plus `Cache-Control: no-store` while iterating). CORS and private-network
+answers go only to loopback and the `--allow-origin` entries; any other origin's preflight gets a bare 403. A player
+that stays silent in the preview logs the page's origin and the rebuild fix. A host that cannot set
 `Content-Encoding` can serve a build made with **Decompression Fallback** (slower); never let a host compress the
 already compressed files again.
 
