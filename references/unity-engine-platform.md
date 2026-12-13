@@ -38,6 +38,12 @@ BabylonJS game platform rules and stay true there. On this game platform the pla
 `unity build` (§8). A Unity project with the Babylon Toolkit exporter (`com.babylontoolkit.editor`) is BabylonJS, not
 this; never add `com.codewrx.webmessagebus` to it, and never run the Babylon Toolkit exporter on a Unity WebGL project.
 
+The Unity project is this game's **companion project**. It is created in Unity's own default folder, outside the web
+app, and its models are made in Blender: `.blend` sources in `Blender/` at the project's root, FBX into
+`Assets/Models/`. It is a plain Unity project: in the App Builder, `unity_project` `create` in a Unity Engine game leaves
+the Babylon Toolkit out by itself, and you then add the package (§4). The folders, and how a job names its project: `reference.md` › **Companion Projects — Where They Live,
+and Blender on Every Platform**.
+
 ## 2. The pieces
 
 | Piece | Where | What it is |
@@ -88,7 +94,10 @@ The package is public: **https://github.com/codewrxai/UnityToolkit**, folder `Un
 (Unity 6, `6000.0` or newer; it depends on `com.unity.nuget.newtonsoft-json`, which the Package Manager adds by
 itself). When a user asks for the bridge, the companion package or "connect my Unity game to the web app", **the agent
 installs it end to end** — package, page template, settings, scene list — and reports what it did. Never hand the user
-a list of steps for the editor. Every step runs from the terminal (`unity-cli-reference.md`).
+a list of steps for the editor. Every step runs from the terminal (`unity-cli-reference.md`). In the App Builder the
+same steps go through the bridge tools: `unity_command` `package_add` with the git URL of step 2 as `identifier`, the
+**Install WebGL Template** menu item of step 3 with `unity_command` `menu`, and the settings file of step 4 written by a
+`unity_run_script`.
 
 1. **Check the project.** `<Project>/ProjectSettings/ProjectVersion.txt` must say `m_EditorVersion: 6000.` or newer, and
    that editor needs the Web Build Support module (`unity install-modules --editor-version <version> -m webgl`). Unity's
@@ -347,17 +356,20 @@ unity test <project> --mode PlayMode --output <results>.xml
    an output folder of the Unity side, **never inside the web app**.
    `UnityToolkit/Tools/build-webgl.sh` is the repeatable form for the test project: it creates the profile once, builds
    a development player into `UnityToolkit/Export` with `Codewrx.TestProject.Editor.WebGLPlayerBuild.Build` (which
-   writes the settings asset with the UnityTemplate dev-server origins, selects `CodewrxBridge` and sets gzip without the
-   decompression fallback), and checks the log.
+   writes the settings asset with the UnityTemplate dev-server origins, selects `CodewrxBridge`, sets gzip without the
+   decompression fallback and lists WebGPU first with WebGL2 as the fallback), and checks the log.
 
 ### WebGPU and its WebGL2 fallback
 
-A Unity 6 Web build can list WebGPU ahead of WebGL2 in its graphics APIs; the player uses WebGPU where the browser has
-it and falls back to WebGL2 where it does not. Check what the installed editor's Web platform supports first (WebGPU
-may be marked experimental there), always keep WebGL2 in the list as the fallback, and test the build in both. Make
-such player-setting changes in a separate build profile (as `bt-optimize`'s `Web_Optimized` profile does, §13), never
-by editing the project's default profile or Player Settings in place. The development-only `debug:stats` request
-reports the active graphics API (`graphicsApi`).
+Unity Web builds on this platform are **WebGPU first**: the graphics APIs list WebGPU ahead of WebGL2 (`OpenGLES3`),
+with Auto Graphics API off, because Unity never picks WebGPU on its own. The player uses WebGPU where the browser has it
+and falls back to WebGL2 where it does not, so WebGL2 always stays in the list. `WebGLPlayerBuild.cs` sets this before
+every build (`PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.WebGL, false)` and
+`PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, { WebGPU, OpenGLES3 })`). In another project, set the same in its Web
+build: in the Web build profile's player-settings override when the profile has one, otherwise in its Player Settings.
+Check that the installed editor's Web platform offers WebGPU (older Unity 6 releases mark it experimental), and test the
+build in both a WebGPU browser and a WebGL2-only one. The development-only `debug:stats` request reports the active
+graphics API (`graphicsApi`): `WebGPU`, or `OpenGLES3` on the fallback.
 
 ### Serving a build — in place
 
@@ -451,7 +463,8 @@ the package sets `PointerLockWanted` and releases a locked cursor when it is not
 `/play` page (the development-only `debug:stats` request gives frame time, main-thread time, draw calls, batches,
 SetPass calls, triangles and the graphics API), surveys the scene, applies safe fixes to a working copy
 `<Scene>_Optimized.unity` — never the source scene — and puts player-setting changes (WebGPU first with WebGL2 as the
-fallback, compression, code stripping) in a separate `Web_Optimized` build profile, builds with
+fallback where the base build does not have it already, compression, code stripping) in a separate `Web_Optimized`
+build profile, builds with
 `UnityToolkit/Tools/build-webgl.sh`'s commands, and measures again. The project's default build profile and Player
 Settings are never changed.
 

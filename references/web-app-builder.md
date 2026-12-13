@@ -19,23 +19,24 @@ npm install @babylonjs/core @babylonjs/gui @babylonjs/loaders @babylonjs/materia
 
 ### Game platforms and the Desktop Client Bridge
 
-* **ThreeJS is this platform's default.** A new project whose user picks no platform is ThreeJS. A project keeps the platform it was created with; one with no platform recorded (an old project, an import) is BabylonJS. Outside the App Builder, a request that names no platform is still BabylonJS (`reference.md`).
+* **BabylonJS is this platform's default**, as it is outside the App Builder (`reference.md`). A new project whose user picks no platform is BabylonJS. A project keeps the platform it was created with; one with no platform recorded (an old project, an import) is BabylonJS.
 * Unity, Unreal and Blender run on the user's own computer and are reached **only** through the Desktop Client Bridge tools, on turns where those tools are present. Blender is installed and updated by the bridge (`blender_setup`); Unity and Unreal Engine are installed by the user, who signs in and accepts their licences — the bridge never installs or removes them.
+* The user's web app lives on their computer directly in `<projects folder>/<project>/`. Its 3D content lives in a **companion project** in the editor's own default folder, made when the work first needs one. Blender is the modeling software on every platform. Where each companion is, how a bridge call names its project and how Blender models reach it: `reference.md` › **Companion Projects — Where They Live, and Blender on Every Platform**.
 
 | Game platform | Needs the bridge to be created | Its content comes from |
 |---|---|---|
-| ThreeJS | No — without it the scene is built in code, and a note above the chat box says so | Blender, through `blender_setup` / `blender_project` / `blender_run_script` / `blender_serve` (`three-js-platform.md` §7) |
-| BabylonJS | Yes, with a Unity CLI reported | A Unity companion project, exported to glTF |
-| Unity Engine | Yes, with a Unity CLI reported | A Unity companion project, built as a WebGL player |
-| Unreal Engine | Yes, with Unreal Engine 5.9 or newer reported | An Unreal companion project, packaged for Wasm |
+| ThreeJS | No — without it the scene is built in code, and a note above the chat box says so | Its Blender companion project, through `blender_setup` / `blender_project` / `blender_run_script` / `blender_serve` (`three-js-platform.md` §7) |
+| BabylonJS | No — without it the scene is built in code, and a note above the chat box says so | A Unity companion project, its models made in Blender, exported to glTF when the bridge is connected and reports a Unity CLI |
+| Unity Engine | Yes, with a Unity CLI reported | A Unity companion project, its models made in Blender, built as a WebGL player |
+| Unreal Engine | Yes, with Unreal Engine 5.9 or newer reported | An Unreal companion project, its models made in Blender, packaged for Wasm |
 
-**The creation gate.** "The bridge is installed and enabled" means the server's bridge is on, one of the user's paired helpers is online, and it reports the engine the platform needs. Until then the platform panel disables BabylonJS, Unity Engine and Unreal Engine with the reason that names what is missing, and its **Set up the bridge** button opens the Desktop Client Bridge dialog with no project needed:
+**The creation gate.** "The bridge is installed and enabled" means the server's bridge is on, one of the user's paired helpers is online, and it reports the engine the platform needs. Until then the platform panel disables Unity Engine and Unreal Engine (never ThreeJS or BabylonJS) with the reason that names what is missing, and its **Set up the bridge** button opens the Desktop Client Bridge dialog with no project needed:
 
 | Missing | The reason shown |
 |---|---|
 | No paired helper online | Requires the Desktop Client Bridge — set it up to build companion projects |
 | The server's bridge is off | The Desktop Client Bridge is turned off on this server |
-| Unity (BabylonJS, Unity Engine) | Unity isn't installed on this computer — install Unity and sign in |
+| Unity (Unity Engine) | Unity isn't installed on this computer — install Unity and sign in |
 | Unreal Engine 5.9+ (Unreal Engine) | No Unreal Engine 5.9+ found — install it from the Epic Games Launcher |
 
 `POST /api/projects` refuses the same creates with `409 BRIDGE_REQUIRED` and the same reason. Projects that already exist are never blocked, and an import is not gated. When a turn needs the bridge and its tools are absent, say that Unity / Unreal / Blender are not connected and how the user connects them (the cube icon in the chat box); never print commands as if they had run.

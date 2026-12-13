@@ -366,7 +366,7 @@ automation tests run headless with `-ExecCmds="Automation RunTests UnrealToolkit
 An agent builds and edits levels with no editor window and no GPU: it writes a **scene file** (JSON), and
 `UnrealToolkit/Tools/build_level.py` builds it in `UnrealEditor-Cmd -run=pythonscript -nullrhi` (about 15 seconds).
 
-- **A companion project (§14) — through the bridge.** `codewrx unreal build-level <abs>/scene.json [--overwrite]` in a
+- **A companion project (§14) — through the bridge.** `codewrx unreal build-level <abs>/scene.json [--overwrite --yes]` in a
   terminal; `unreal_project` `build_level` with the scene object in the App Builder. The result's first line is
   `Headless (no editor window): …`; the verdict is the `BUILDLEVEL DONE` line. A first headless run builds the
   project's editor modules first, and stale modules are rebuilt once.
@@ -377,7 +377,7 @@ An agent builds and edits levels with no editor window and no GPU: it writes a *
   `UnrealEditor-Cmd` holds the project. With an editor open, build through its MCP tools (§14), or stop it first.
 
 ```bash
-codewrx unreal build-level <abs>/scene.json [--overwrite]                          # the current companion project
+codewrx unreal build-level <abs>/scene.json [--overwrite --yes] [--project <Name>] # a companion project (which one: §14)
 sh UnrealToolkit/Tools/build-level.sh <abs>/scene.json [<abs>/<Project>.uproject]   # default: the test project
 ```
 
@@ -433,6 +433,46 @@ sh UnrealToolkit/Tools/build-level.sh <abs>/scene.json [<abs>/<Project>.uproject
   `unreal.log`). On another project run it with the same `UnrealEditor-Cmd … -run=pythonscript -script=<abs>.py
   -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities -unattended -nosplash -nullrhi` command.
   `UnrealToolkit/TestProject/Scripts/build_test_levels.py` is a worked example.
+
+### Bring in a model made in Blender
+
+Blender is the modeling software here too; the Unreal project receives the result. In a companion project (§14) the
+`.blend` sources go in `Blender/` and the GLBs in `Blender/Export/`, both at the project's root, outside `Content/`.
+
+1. **Export from headless Blender** (`unity-blender-cli.md`) to `Blender/Export/<Model>.glb` — in the App Builder
+   `blender_run_script` in the Unreal project, with that path as an output.
+2. **Import it with an editor Python script, headless** (`codewrx unreal run-script` / `unreal_project` `run_script`,
+   above). It raises an error when the model is missing, so the verdict line tells the truth:
+
+   ```python
+   import os
+   import unreal
+
+   MODEL_NAME = "Crate"
+   MODELS_FOLDER = "/Game/Models"
+
+   project_folder = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+   task = unreal.AssetImportTask()
+   task.filename = os.path.join(project_folder, "Blender", "Export", MODEL_NAME + ".glb")
+   task.destination_path = MODELS_FOLDER
+   task.automated = True
+   task.replace_existing = True
+   task.save = True
+   unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+   unreal.EditorAssetLibrary.save_directory(MODELS_FOLDER)
+
+   asset_paths = unreal.EditorAssetLibrary.list_assets(MODELS_FOLDER + "/" + MODEL_NAME, recursive=True)
+   meshes = [path for path in asset_paths if isinstance(unreal.EditorAssetLibrary.load_asset(path), unreal.StaticMesh)]
+   if not meshes:
+       raise RuntimeError("No static mesh was imported from " + task.filename)
+   print("Imported", meshes)
+   ```
+
+   *Verified on UE 5.9:* a model whose one mesh is named like its file arrives as
+   `/Game/Models/<Name>/StaticMeshes/<Name>`, its materials in `/Game/Models/<Name>/Materials/`. While an editor holds
+   the project the job is refused (`OPEN_EDITOR`): stop the editor first.
+3. **Place it** in a level: the printed mesh path (`/Game/Models/Crate/StaticMeshes/Crate.Crate`) is an actor's
+   `"mesh"` in the scene file.
 
 ### Package
 
@@ -589,7 +629,7 @@ carries none of it. There is one path for both clients, run by the same helper c
 
 | Way | When | Claude Code | App Builder |
 |---|---|---|---|
-| **Headless** (the default) | Always, unless the user asks to watch or to use their open editor. Level builds and editor scripts run with **no editor at all**; live tools and captures use a **hidden editor** (nothing on screen) | `codewrx unreal build-level <abs>/scene.json [--overwrite]`, `codewrx unreal run-script <abs>/script.py [--timeout <s>] --yes`; `codewrx unreal editor start` (hidden) | `unreal_project` `build_level` (`scene`, `overwrite`) / `run_script` (`source`, `timeoutSeconds`); `unreal_editor` `start` with no `window` (hidden) |
+| **Headless** (the default) | Always, unless the user asks to watch or to use their open editor. Level builds and editor scripts run with **no editor at all**; live tools and captures use a **hidden editor** (nothing on screen) | `codewrx unreal build-level <abs>/scene.json [--overwrite --yes]`, `codewrx unreal run-script <abs>/script.py [--timeout <s>] --yes`; `codewrx unreal editor start` (hidden) | `unreal_project` `build_level` (`scene`, `overwrite`) / `run_script` (`source`, `timeoutSeconds`); `unreal_editor` `start` with no `window` (hidden) |
 | **Visible** | The user asks to watch, or live tools are needed and the hidden editor is unavailable (`HIDDEN_UNAVAILABLE`) | `codewrx unreal editor start --window visible`; `codewrx unreal editor switch --window visible\|hidden` | `unreal_editor` `start` with `window: "visible"`; `switch` with `window` |
 | **Take over** | The user asks, or their project is already open in an editor they opened | `codewrx unreal editor takeover [<Name> \| --path <abs>.uproject] --yes` | `unreal_editor` `takeover` with `name` (`path` only to tell two same-named projects apart); asks first |
 
@@ -613,19 +653,32 @@ carries none of it. There is one path for both clients, run by the same helper c
 
 ```bash
 codewrx unreal engines                               # the engines found (launcher folders, Install.ini, registry)
-codewrx unreal create MyGame [--origin <url>]…       # create, build, test, make current, start the hidden editor with MCP
-codewrx unreal adopt <abs>/Game.uproject             # add the same to an existing project
-codewrx unreal list | status | open <Name>           # the projects; the current one, every open Unreal project, the export server
-codewrx unreal origins <url>…                        # let more web origins embed the current project's game
+codewrx unreal create MyGame [--origin <url>]…       # create, build, test, start the hidden editor with MCP
+codewrx unreal create MyGame --path <folder> --yes   # the same, in a folder the user named
+codewrx unreal adopt <abs>/Game.uproject --yes       # add the same to an existing project
+codewrx unreal open <abs>/Game.uproject --yes        # remember a companion project anywhere, to name it from then on
+codewrx unreal list                                  # the projects it knows, by name
+codewrx unreal status [--project <Name>]             # a project's editor and export server, and every open Unreal project
+codewrx unreal origins <url>… [--project <Name>]     # let more web origins embed the project's game
 ```
 
-- **Where:** `<projects folder>/Unreal/<Name>` — the `Unreal/` folder beside `Unity/` in the projects folder, never
-  inside a web app. Locally, pass `--projects "<projects folder>/Unity"` when the Desktop Agent stored no folder;
-  `--unreal <root>` adds an engine to those found (a project's own `EngineAssociation` still wins), `--project <Name>` runs against another project and makes it current.
+- **Where:** anywhere on the computer, never inside a web app (every platform's companion: `reference.md` ›
+  **Companion Projects — Where They Live, and Blender on Every Platform**). `create` makes
+  `~/Documents/Unreal Projects/<Name>` (Epic's own default folder; created if missing) — or, with a parent folder the
+  user named, `<folder>/<Name>` (`--path` in a terminal, `path` in the App Builder, which asks first). A project
+  anywhere else is **opened once by its path**: in the App Builder `unreal_project` `open` with `path` (the absolute
+  `.uproject` the user gives) asks the user first, then the project is **remembered** (`linkedUnrealProjects` in
+  `~/.codewrx/bridge.json`), listed with the folder's projects and known by name from then on, also after a restart. A
+  project that is not a companion yet is refused with a pointer to `adopt`.
+- **Which project a command works in:** every job names its project. In a terminal that is `--project <Name>`
+  (`<folder>/<Name>` when two share a name); without it, the companion project whose folder you run the command in,
+  then the only project there is — else the command stops and lists the names. In the App Builder it is the tools'
+  `project`; without it, this game's own companion. The examples below leave `--project` out.
+- **Engine:** locally, `--unreal <root>` adds an engine to those found (a project's own `EngineAssociation` still wins).
 - **Name:** a letter, then up to 19 letters or digits — it is also the C++ module name. A taken name gets a digit
   (`MyGame2`).
 - **Time:** about 4.5 minutes on this Mac (plugin download, editor build, start level, tests). A failed create keeps
-  the engine logs in `Unreal/.logs/<Name>`.
+  the engine logs in `.logs/<Name>` in the folder the project was to be created in.
 
 What `create` writes and runs, in order:
 
@@ -638,16 +691,17 @@ What `create` writes and runs, in order:
 | `Config/DefaultEditorPerProjectUserSettings.ini` | `[/Script/ModelContextProtocol.ModelContextProtocolSettings]` `ServerPortNumber=<port>` (the first free port from **8000**), `bAutoStartServer=True`, `bEnableToolSearch=False` (every tool listed by its full name) |
 | `Platforms/Wasm/Config/WasmEngine.ini` | `r.AllowOcclusionQueries=False`; `IntroShellScript=shell/unreal-toolkit-shell.js` (§11) |
 | Plugin, build, level, tests | Downloads `Plugins/UnrealToolkit` (§3 step 2), builds the editor, builds `Lvl_Start`, runs the `UnrealToolkit` tests — the two TestProject-bound Level tests are reported not applicable (§3 step 6) |
-| Finish | The project becomes current and its editor starts **hidden** with the MCP server — never a window. Where the hidden editor is unavailable the editor is left stopped and the result ends: `The editor was not started — headless jobs need no editor; start it with window "visible" to watch.` |
+| Finish | The project is known by name and its editor starts **hidden** with the MCP server — never a window. Where the hidden editor is unavailable the editor is left stopped and the result ends: `The editor was not started — headless jobs need no editor; start it with window "visible" to watch.` |
 
-`adopt` writes the same into an existing project after a full backup (restored if any step fails), builds `Lvl_Start`
-only when the project has no `GameDefaultMap`, and makes it current only when it lives in the `Unreal/` folder. It ends
-like `create`: the editor hidden, or not started. In the App Builder, adopt asks the user first.
+`adopt` writes the same into an existing project anywhere on the computer after a full backup (restored if any step
+fails), builds `Lvl_Start` only when the project has no `GameDefaultMap`, and remembers the project when it is outside
+the default folder. It ends like `create`: the editor hidden, or not started. In the App Builder, adopt asks the user
+first; in a terminal it needs `--yes`.
 
 ### Start the editor and connect
 
 ```bash
-codewrx unreal status                                   # the current project, and every open Unreal project
+codewrx unreal status                                   # the project's editor, and every open Unreal project
 codewrx unreal editor start [--window hidden|visible]   # connect, or launch (default hidden) and wait (up to 10 min) for MCP
 codewrx unreal editor switch --window hidden|visible    # save the levels, reopen the bridge's editor with that window
 codewrx unreal editor takeover [<Name> | --path <abs>.uproject] --yes   # the user's open editor, driven with MCP
@@ -675,12 +729,12 @@ codewrx unreal editor stop | status                     # stop only an editor th
   is busy with its start-up slow task, then restarts the editor with the other window; when the save fails the
   editor keeps running as it was. A switch takes about 1.5 minutes on this Mac (save, the 60 s quit wait and kill,
   relaunch).
-- **`takeover`** is for an editor the user opened, on any open project (not only the current one; with no name, the
+- **`takeover`** is for an editor the user opened, on any open project (with no name, the
   one open editor without its MCP server), and asks first. A companion project opened by hand usually serves MCP by
   itself (`bAutoStartServer=True`), so takeover just connects (`… — your open editor, MCP on port N.`). For an editor
   with no MCP server the bridge **never closes it**: it waits (up to 30 min) for the user to save and close it, adopts
-  the project if it is not a companion (full backup), then reopens it **visible** with MCP. A cancel or timeout
-  changes nothing. A headless `UnrealEditor-Cmd` job is never a takeover target.
+  the project if it is not a companion (full backup), then reopens it **visible** with MCP. Wherever the project
+  lives, a takeover remembers it by name. A cancel or timeout changes nothing. A headless `UnrealEditor-Cmd` job is never a takeover target.
 - **`stop`** stops only the bridge's own editor (launched in this run, or a launch record that still matches the live
   process) and never signals one the user opened. Such an editor is reported, not killed — to drive it, use
   `takeover`.
@@ -821,15 +875,18 @@ one message and start no job.
 
 | Tool | Does |
 |---|---|
-| `unreal_project` | `list`, `status`, `create` (name; ends with the hidden editor), `open`, `adopt` (absolute `.uproject` path; asks first), `origins` (a list of origins), `build_level` (a `scene` object, headless; `overwrite: true` asks first), `run_script` (Python `source`, headless; `timeoutSeconds` 10–3600, default 600; needs Allow scripts) |
-| `unreal_editor` | `status`, `start` (`window` `hidden` — the default — or `visible`), `switch` (`window`; only the bridge's own editor), `takeover` (any open project by `name`, or `path` for two same-named projects; asks first), `stop` (only the bridge's own editor) — the current project's editor with its MCP server |
+| `unreal_project` | `list`, `status`, `create` (name, optional parent folder `path` — asks first; ends with the hidden editor), `open` (name, or the absolute `.uproject` `path` the user gives — asks first once, then the project is known by name), `adopt` (absolute `.uproject` path anywhere; asks first), `origins` (a list of origins), `build_level` (a `scene` object, headless; `overwrite: true` asks first), `run_script` (Python `source`, headless; `timeoutSeconds` 10–3600, default 600; needs Allow scripts) |
+| `unreal_editor` | `status`, `start` (`window` `hidden` — the default — or `visible`), `switch` (`window`; only the bridge's own editor), `takeover` (any open project by `name`, or `path` for two same-named projects; asks first), `stop` (only the bridge's own editor) — a project's editor with its MCP server |
 | `unreal_tools` | The editor's tools with exact names, schemas, access modes and tiers; filter with `toolset` |
 | `unreal_call` | One editor tool by exact name with a JSON `arguments` object; returns text and, for a capture, the image in the chat |
-| `unreal_package` | Package the current project for Wasm, then the module audit |
+| `blender_run_script` | Run a `bpy` script in headless Blender inside the Unreal project, to make its models (§8) |
+| `unreal_package` | Package a project for Wasm, then the module audit |
 | `unreal_serve` | `start`, `stop`, `status` the export server |
 | `bridge_job` | Wait on (up to 90 s per call), check or cancel a job — `create`, `build_level`, `run_script`, `editor start`, `switch`, `takeover` and `package` outlive the first wait |
 
-Work on the current project: create or open it, build headless (`build_level`, `run_script`) or start the editor and
+Projects can live anywhere on the user's computer — when the user names one by its path, open it with that path once.
+Every tool that works in a project takes its name as `project`, and works in this game's own companion without it.
+Create the companion when the work first needs it, then build headless (`build_level`, `run_script`) or start the editor and
 list, build, save, capture; then package, serve, set `VITE_SCENE_BASE_URL` / `VITE_SCENE_LIST` in the web app and play
 `/play` in the preview.
 

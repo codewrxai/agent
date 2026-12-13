@@ -3,8 +3,8 @@
 **IMPORTANT. THIS DOCUMENT IS THE REFERENCE FOR THE THREE.JS GAME PLATFORM. READ IT TO THE END BEFORE CREATING,
 BUILDING OR CHANGING A THREE.JS GAME.**
 
-ThreeJS is one of the four **game platforms** of the multi-platform stack: BabylonJS (the default in a terminal host),
-ThreeJS (the default in the codewrx.ai App Builder, §7), Unreal Engine WASM and Unity WebGL. All four share the same React app shell, landing page, splash, overlay, navigation
+ThreeJS is one of the four **game platforms** of the multi-platform stack: BabylonJS (the default),
+ThreeJS, Unreal Engine WASM and Unity WebGL. All four share the same React app shell, landing page, splash, overlay, navigation
 contract and message contract; the only real difference is what renders on the `/play` route. On this game platform
 `/play` renders `ThreeSceneViewer`, which loads one GLB scene exported from headless Blender and runs a **game mode**
 written in TypeScript against ThreeJS.
@@ -316,7 +316,7 @@ goes stale the moment Blender exports again.
 
 ### In the App Builder — Blender through the Desktop Client Bridge
 
-In the codewrx.ai App Builder, **ThreeJS is the default**: a new project whose user picks no platform is ThreeJS. A
+In the codewrx.ai App Builder, a new project is ThreeJS only when the user picks it: **BabylonJS is the default**. A
 project that already exists keeps its platform, and one with no platform recorded (an old project, an import) is
 BabylonJS. There is no terminal there: Blender runs on the user's own computer, reached only through the Desktop Client
 Bridge tools, and only on turns where those tools are present.
@@ -332,23 +332,29 @@ first needed. The scene's content then comes from Blender in four steps:
    installed. `update` moves the bridge's own install to the newest release. Replacing a Blender the user installed
    (`replaceUserInstall`) and removing the bridge's install ask the user first; a Blender the user installed is never
    removed. Install and update take minutes: wait on the job (`bridge_job`).
-2. **The companion — `blender_project`.** `create` makes `<projects>/Blender/<Name>/`, beside the `Apps`, `Unity` and
-   `Unreal` folders in the projects folder the user picked: the `.blend` sources, an `export` folder for the GLBs, and
-   the helper's `.bridge` folder. `select` makes an existing one current, `list` shows them, and `adopt` turns a folder
-   the user made in the `Blender` folder into one (it asks first). A name is a letter, then at most 19 letters or digits.
-3. **Build and export — `blender_run_script`.** A bpy script, run in the current Blender project: declared inputs and
-   outputs are relative to it, so a GLB is an output such as `export/<Name>.glb`, and every declared output must be
-   written or the run fails. It runs only while **Allow scripts** is on for that computer.
-4. **Serve — `blender_serve`.** `start` serves the current project's `export` folder at `http://localhost:<port>/` (the
-   first free port from 8950, recorded in `serve.json` in the project's `.bridge` folder) to the App Builder's preview and any local page; `status`
-   and `stop` do what they say. Set `VITE_SCENE_BASE_URL` in the game's `.env` to that URL (with its trailing slash) and
+2. **The companion — `blender_project`.** Blender is a ThreeJS game's only modeling software, and its Blender project is
+   the game's companion project (`reference.md` › **Companion Projects — Where They Live, and Blender on Every
+   Platform**). Make it when the game first needs a model. `create` makes `~/Documents/Blender Projects/<Name>/` — or,
+   with a parent folder `path` the user named, `<path>/<Name>/` (asks first): the `.blend` sources, an `export` folder
+   for the GLBs, and the helper's `.bridge` folder. `select` finds an existing one — by name, or anywhere on the
+   computer by the absolute folder `path` the user gives (asks first once, then the project is known by name), `list`
+   shows them, and `adopt` turns a folder the user made into one — by name in the default folder, or by its absolute
+   `path` anywhere (it asks first). A name is a letter, then at most 19 letters or digits. The answer gives the name to
+   pass as `project` in the next two steps; without it they work in this game's own companion.
+3. **Build and export — `blender_run_script`.** A bpy script, run in the Blender project `project` names: declared
+   inputs and outputs are relative to it, so a GLB is an output such as `export/<Name>.glb`, and every declared output
+   must be written or the run fails. It runs only while **Allow scripts** is on for that computer.
+4. **Serve — `blender_serve`.** `start` serves that project's `export` folder at `http://localhost:<port>/` (the first
+   free port from 8950, recorded in `serve.json` in the project's `.bridge` folder) to the App Builder's preview and any
+   local page; `status` and `stop` do what they say. Several projects can be served at once, each on its own port. Set
+   `VITE_SCENE_BASE_URL` in the game's `.env` to that URL (with its trailing slash) and
    load `<VITE_SCENE_BASE_URL><file>.glb`. Re-export and reload: the GLBs are **served, never copied** into the app.
    For production, host the exports and point `VITE_SCENE_BASE_URL` at that host instead.
 
 **No bridge, no Blender:** build the scene in code — three geometry, materials and lights created by the game mode —
 and tell the user that Blender content needs the Desktop Client Bridge (the **Set up** button, or the cube icon in the
-chat box). A helper too old for these tools is updated with `codewrx update`. Never print Blender commands as if they
-had run.
+chat box). A helper too old for the App Builder is replaced by running the install command from the Desktop Client Bridge
+dialog again. Never print Blender commands as if they had run.
 
 ### Decoders
 

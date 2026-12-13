@@ -9,6 +9,10 @@ Unity project; Blender does maintenance on them and they go straight back — se
 editing a model **in place** (Unity GUID and importer settings preserved, every scene reference survives) and
 producing a **new model** (new GUID, importer settings reset).
 
+**Blender is the modeling software on all four game platforms**, not only with Unity: a ThreeJS game's models stay in
+its own Blender project, and an Unreal game's are imported into its Unreal project. Which project the files go in, and
+where that project lives: `reference.md` › **Companion Projects — Where They Live, and Blender on Every Platform**.
+
 **But that is the default, not a limit.** Blender here is a general-purpose headless tool: rendering,
 geometry, procedural generation with Geometry Nodes, materials and baking, animation, simulation, format
 conversion, batch processing — on files anywhere on disk, in or out of a Unity project. If it can be
@@ -157,7 +161,8 @@ codewrx blender remove --yes     # remove the bridge's own install
 and only that install is ever updated or removed. Installing and updating its own install run straight away. Replacing
 a Blender the user installed (an old `/Applications/Blender.app`, say) needs the user's consent (`--yes` in a
 terminal, `replaceUserInstall` in the App Builder); removing always does, and never touches a Blender the user
-installed. In the App Builder the same actions are the `blender_setup` tool (`three-js-platform.md` §7).
+installed. In the App Builder the same actions are the `blender_setup` tool (`three-js-platform.md` §7), and
+`blender_run_script` runs a script inside the Blender, Unity or Unreal project it names.
 
 Installing it yourself instead:
 
@@ -707,7 +712,8 @@ re-verified here.
 
 **Unity is the project director.** The FBX files live in the Unity project, Blender does maintenance on them,
 and they go straight back. Blender is not a separate pipeline stage with a hand-off — it is a tool you point
-at files that already belong to Unity.
+at files that already belong to Unity. The `.blend` source of a model you build from nothing goes in `Blender/` at the
+Unity project's root, outside `Assets/`, so Unity never imports it; the FBX goes in `Assets/Models/`.
 
 > **This is the default, not a limit.** See §8.4 — you can prompt for anything Blender can do.
 

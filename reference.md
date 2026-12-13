@@ -35,7 +35,7 @@
 > 10. **Find the game platform first.** This reference serves four game platforms — BabylonJS (the default), ThreeJS,
 >    Unreal Engine WASM and Unity WebGL. Before anything else, settle which one the project is with **Which game
 >    platform is this project** below, then read that game platform's document. A request that names no platform is
->    BabylonJS, exactly as before — except in the codewrx.ai App Builder, where a new project is ThreeJS unless the user
+>    BabylonJS, exactly as before — in the codewrx.ai App Builder too, where a new project is BabylonJS unless the user
 >    picks another platform (`web-app-builder.md`).
 
 The codewrx desktop agent — the `bt-*` skills, this local Agent Reference, the `codewrx` CLI console and the Unity /
@@ -73,11 +73,44 @@ that names none applies to all four. Check the project first, then the request's
   the asset editor, never a player build. Only `com.codewrx.webmessagebus`, a `src/unity/` folder or words that ask for
   a Unity WebGL / WASM player make a project Unity WebGL.
 - **Nothing names a game platform → BabylonJS**, and every BabylonJS rule on this page applies unchanged.
-- **In the App Builder, ThreeJS is the default** for a new project whose user picks no platform. A project keeps the
+- **In the App Builder, BabylonJS is the default** too, for a new project whose user picks no platform. A project keeps the
   platform it was created with; one with no platform recorded (an old project, an import) is BabylonJS.
 - **Mixed or unclear** (markers of two game platforms, or a request that contradicts the project) → ask **one**
   question, with BabylonJS — or the platform the project already is — as the recommended default (*The asking rule*,
   category 2). Never guess between two game platforms and never mix two in one project.
+
+## Companion Projects — Where They Live, and Blender on Every Platform
+
+A game's 3D content lives in its **companion project**: a separate project in the editor its game platform uses, outside
+the web app. **Blender is the modeling software on all four game platforms.** ThreeJS models only in Blender, and its
+Blender project is the companion. The other three also model in Blender and bring the result into their Unity or Unreal
+companion.
+
+| Game platform | Companion | Where a new one is created | How Blender models reach it |
+|---|---|---|---|
+| **BabylonJS** | Unity (the asset editor, exported to glTF) | The Unity Hub's project location, else `~/Documents/Unity Projects` | `.blend` sources in `Blender/` at the project's root, outside `Assets/`; FBX into `Assets/Models/` (`unity-blender-cli.md` §8) |
+| **ThreeJS** | Blender | `~/Documents/Blender Projects` | They are already there: `.blend` sources at the project's root, GLBs in `export/`, served to the game (`three-js-platform.md` §7) |
+| **Unreal Engine WASM** | Unreal | `~/Documents/Unreal Projects` | `.blend` sources in `Blender/` at the project's root, outside `Content/`; GLBs in `Blender/Export/`, imported into `/Game/Models/` by a headless editor script (`unreal-engine-platform.md` §8) |
+| **Unity WebGL** | Unity (builds the player) | The Unity Hub's project location, else `~/Documents/Unity Projects` | The same as BabylonJS |
+
+- **Create it when the work first needs it**, in the folder above. Only when the user names another place does it go
+  there. It is named after the game, in at most 20 letters and digits: "Kart Racer!" → `KartRacer`. A name that starts
+  with a digit gets `Game` in front ("3D Maze" → `Game3DMaze`), and a taken name gets the next free digit
+  (`KartRacer2`).
+- **In the App Builder each game remembers its companion**, in its own folder. The first project a game creates,
+  opens or works in becomes its companion by itself; only looking at a project does not. To move a game to another one,
+  the user says so and you pass `companion: true` when you create, open, adopt or select that project. Only a project of
+  the game platform's own editor can be it.
+- **A Unity WebGL game's companion is a plain Unity project.** It never holds the Babylon Toolkit; you add the
+  `com.codewrx.webmessagebus` package to it (`unity-engine-platform.md` §4).
+- **Never inside the web app.** In the App Builder a web app lives directly in `<projects folder>/<project>/`, and no
+  folder is made there for Unity, Unreal or Blender projects. The one exception is a ThreeJS game built from a
+  terminal, which can keep its Blender files in the web project's own `content/` folder (`three-js-platform.md` §7).
+- **A project anywhere on the computer can be used.** Through the Desktop Client Bridge, open it once by the path the
+  user gives; the bridge asks the user, then knows the project by name.
+- **Say which project a job runs in.** Each job names its project, so two can be worked in from one call to the next:
+  the `project` argument in the App Builder (left out, the call works in this game's own companion), `--project <Name>`
+  for `codewrx unreal`. When two projects share a name, use `<folder>/<name>`. Jobs still run one at a time.
 
 ## Agent Authority — The Entire Pipeline Is Yours
 
@@ -95,7 +128,7 @@ a Unity WebGL player build). Unreal is drivable from the terminal (`UnrealEditor
 The browser is drivable from the terminal. If a task looks like it needs hands on a GUI, you have not finished
 reading the sub-document that automates it.
 
-**Which tools you have depends on the host.** In a terminal host (Claude Code, Codex, a CI box) you run `unity`, `blender` and the browser yourself. In a hosted builder, Unity, Unreal and Blender are reachable ONLY through the host's Desktop Client Bridge tools (Unity, Unreal, Blender), and only on turns where those tools are present — if they are absent, say that Unity/Unreal/Blender are not connected and how the user connects them; never print commands as if you had run them. Unreal Editor control (a companion project, its editor's MCP server, packaging and serving) is one path for both hosts: `codewrx unreal` and `.mcp.json` in a terminal, the `unreal_*` tools in the App Builder (`unreal-engine-platform.md` §14). Blender is one path too: `codewrx blender status|install|update|remove` in a terminal; in the App Builder `blender_setup` (Blender 5.3 or newer, installed and updated by the bridge), `blender_project` (the companion `Blender/<Name>/` with its `export/`), `blender_run_script` (bpy) and `blender_serve` (serves `export/` for `VITE_SCENE_BASE_URL`) — `three-js-platform.md` §7, `unity-blender-cli.md` §1. Blender is the bridge's to install; Unity and Unreal Engine are the user's, who signs in and accepts their licences.
+**Which tools you have depends on the host.** In a terminal host (Claude Code, Codex, a CI box) you run `unity`, `blender` and the browser yourself. In a hosted builder, Unity, Unreal and Blender are reachable ONLY through the host's Desktop Client Bridge tools (Unity, Unreal, Blender), and only on turns where those tools are present — if they are absent, say that Unity/Unreal/Blender are not connected and how the user connects them; never print commands as if you had run them. Unreal Editor control (a companion project, its editor's MCP server, packaging and serving) is one path for both hosts: `codewrx unreal` and `.mcp.json` in a terminal, the `unreal_*` tools in the App Builder (`unreal-engine-platform.md` §14). Blender is one path too: `codewrx blender status|install|update|remove` in a terminal; in the App Builder `blender_setup` (Blender 5.3 or newer, installed and updated by the bridge), `blender_project` (a ThreeJS game's companion, with its `export/`), `blender_run_script` (bpy, in a Blender, Unity or Unreal project) and `blender_serve` (serves `export/` for `VITE_SCENE_BASE_URL`) — `three-js-platform.md` §7, `unity-blender-cli.md` §1. Blender is the bridge's to install; Unity and Unreal Engine are the user's, who signs in and accepts their licences.
 
 ### What "everything" actually means
 
@@ -120,7 +153,7 @@ Unreal and Unity WebGL game platforms' own pipelines.
 | **(BabylonJS)** Skins and variants of any model — character outfits and team kits, creature colourings, faction colours, prop and weapon finishes, vehicle liveries — authored as `TOOLKIT.TextureAtlasSkin` slice sets, switched at runtime with `setSkinIndex` | The `bt-atlas` skill makes the slice sets: its default AI repaint for organic or painterly changes (fabric, skin tones, faces, fur, camo, materials, wear); `bt-atlas --painter` (headless Blender, rigged models in their rest pose) for graphic designs that must sit at a real place on the 3D shape or match left/right (kits, markings, trims, stripes, numbers, names, text, logos); `bt-atlas --template` first when mirrored or fragmented UVs fight the design: hand-paintable UVs (paint template, paint kit), trim split onto a second mesh on its old UVs. Transpiled Shader Graph materials need `TextureAtlasSkin.RegisterGraphChannels` with the **sampled** name (`"@albedo"` → `"albedoSampler"`) | `shader-materials.md` (Model skins and variants), `skills-repository.md` (`bt-atlas`) |
 | Long self-improving fidelity loops against a target image | The `bt-gauntlet` skill | `skills-repository.md` |
 | **(BabylonJS)** Making an exported Unity scene run fast in the browser — draw calls, instancing, rigid skinned meshes, VAT crowds, shadow casters, baked lights, merged meshes | The `bt-optimize` skill, run directly or specced / Quick Planned through bt-spec / bt-plan (they follow its `planning.md`) | `skills-repository.md`, `unity-authoring-recipes.md` §20 |
-| **(ThreeJS)** The game scene, its models, the viewer and the game code (script components and `SceneController` game modes from `@threejs-toolkit/next`) | Headless Blender builds the scene and exports one GLB (the `bt-blender` skill for models); the template serves `content/export/` at `/scenes/` — in the App Builder the companion `Blender/<Name>/export/` is served by `blender_serve` — never copied into the web app; `ThreeSceneViewer` loads it; the same message contract; `bt-optimize`'s Blender → ThreeJS pass makes it fast | `three-js-platform.md`, `unity-blender-cli.md`, `skills-repository.md` |
+| **(ThreeJS)** The game scene, its models, the viewer and the game code (script components and `SceneController` game modes from `@threejs-toolkit/next`) | Headless Blender builds the scene and exports one GLB (the `bt-blender` skill for models); the template serves `content/export/` at `/scenes/` — in the App Builder the Blender companion's `export/` is served by `blender_serve` — never copied into the web app; `ThreeSceneViewer` loads it; the same message contract; `bt-optimize`'s Blender → ThreeJS pass makes it fast | `three-js-platform.md`, `unity-blender-cli.md`, `skills-repository.md` |
 | **(Unreal Engine WASM)** Levels, Blueprints, the Wasm package and the bridge | Headless jobs through the bridge on a companion project — a JSON scene file → a level, and editor Python, with no editor window (`codewrx unreal build-level|run-script` in a terminal, `unreal_project` `build_level|run_script` in the App Builder) — by default; the editor's own MCP tools in a hidden, visible or taken-over editor (`codewrx unreal editor …` / `.mcp.json` in a terminal, `unreal_*` in the App Builder); `UnrealToolkit/Tools/build-level.sh` and `UnrealEditor-Cmd` for a project that is not a companion, `RunUAT.sh BuildCookRun -platform=Wasm` for the package, the `UnrealToolkit` plugin for the message bridge, `UnrealSceneViewer` to embed the export; `bt-optimize`'s Unreal → WASM pass | `unreal-engine-platform.md` |
 | **(Unity WebGL)** Scenes, the WebGL player build and the bridge | The `unity` CLI (`unity build --profile WebGL`), the `com.codewrx.webmessagebus` package and its `CodewrxBridge` WebGL template, `UnitySceneViewer` to embed the build; `bt-optimize`'s Unity → Web pass — here Unity builds a player, the one place it does | `unity-engine-platform.md`, `unity-cli-reference.md` |
 
@@ -588,8 +621,8 @@ the web app **never** holds a copy of it.
     the web app (`unity-exporter-cli.md` §8.2).
   - **They work together.** Web-app components reach Unity-attached ones with `GetComponent` like any other
     component on the node.
-- **In the App Builder**, the projects folder the user picks holds `Apps/` (web apps, one folder per project) and
-  `Unity/` (Unity asset projects — the Desktop Client Bridge helper's projects folder) side by side, with `Unreal/` (companion Unreal projects) and `Blender/` (companion Blender projects of ThreeJS games: `.blend` sources and an `export/` folder) beside them.
+- **The Unity project is the game's companion project.** Where it lives, and how Blender models reach it:
+  **Companion Projects — Where They Live, and Blender on Every Platform**, above.
 
 ## Routing Table
 
@@ -601,8 +634,8 @@ rows apply on every game platform.
 
 | Sub-document (fetch this URL) | Fetch when the task involves… (keywords) | Critical guardrail |
 |---|---|---|
-| [BabylonJS Game Platform](https://raw.githubusercontent.com/codewrxai/agent/main/references/babylon-js-platform.md) | BabylonJS, Babylon Toolkit, `@babylonjs/*`, `@babylonjs-toolkit/*`, `src/babylon/`, `BabylonSceneViewer`, Unity exporter project, `com.babylontoolkit.editor`, Unity → glTF, the default game platform, a request that names no game platform | **The default in a terminal host** (in the App Builder a new project is ThreeJS, `web-app-builder.md`). Unity is the asset editor and exports glTF — never a Unity player build. Every BabylonJS rule on this page applies unchanged |
-| [ThreeJS Game Platform](https://raw.githubusercontent.com/codewrxai/agent/main/references/three-js-platform.md) | ThreeJS, threejs, `three`, R3F, React Three Fiber, `src/three/`, `ThreeSceneViewer`, ThreeTemplate, a Blender scene as the game scene, Blender → GLB game scene, `content/export/`, `/scenes/`, `VITE_SCENE_BASE_URL`, the App Builder's default platform, Blender companion, `Blender/<Name>`, `blender_project`, `blender_serve`, serve `export/`, no bridge / scene built in code, @threejs-toolkit/next, three.js script components, three.js SceneController, three.js networking, glTF extras components | The scene is a GLB from Blender, **served, never copied** into the web app. Same React chrome and EventBus contract as BabylonJS; script components, game modes and networking come from `@threejs-toolkit/next` — never `@babylonjs/*` or `@babylonjs-toolkit/*` |
+| [BabylonJS Game Platform](https://raw.githubusercontent.com/codewrxai/agent/main/references/babylon-js-platform.md) | BabylonJS, Babylon Toolkit, `@babylonjs/*`, `@babylonjs-toolkit/*`, `src/babylon/`, `BabylonSceneViewer`, Unity exporter project, `com.babylontoolkit.editor`, Unity → glTF, the default game platform, a request that names no game platform | **The default everywhere** — in a terminal host and in the App Builder (`web-app-builder.md`). Unity is the asset editor and exports glTF — never a Unity player build. Every BabylonJS rule on this page applies unchanged |
+| [ThreeJS Game Platform](https://raw.githubusercontent.com/codewrxai/agent/main/references/three-js-platform.md) | ThreeJS, threejs, `three`, R3F, React Three Fiber, `src/three/`, `ThreeSceneViewer`, ThreeTemplate, a Blender scene as the game scene, Blender → GLB game scene, `content/export/`, `/scenes/`, `VITE_SCENE_BASE_URL`, Blender companion, `~/Documents/Blender Projects`, `blender_project`, `blender_serve`, serve `export/`, no bridge / scene built in code, @threejs-toolkit/next, three.js script components, three.js SceneController, three.js networking, glTF extras components | The scene is a GLB from Blender, **served, never copied** into the web app. Same React chrome and EventBus contract as BabylonJS; script components, game modes and networking come from `@threejs-toolkit/next` — never `@babylonjs/*` or `@babylonjs-toolkit/*` |
 | [Unreal Engine Game Platform](https://raw.githubusercontent.com/codewrxai/agent/main/references/unreal-engine-platform.md) | Unreal, Unreal Engine, UE5, UE 5.9, `.uproject`, Blueprint, UMG, WASM export, Wasm platform, `RunUAT BuildCookRun -platform=Wasm`, `serve.py`, `src/unreal/`, `UnrealSceneViewer`, UnrealTemplate, `UnrealToolkit` plugin, install / add the Unreal companion plugin, codewrxai/UnrealToolkit, build / edit an Unreal level headless, scene file, `build-level.sh`, `build-level`, `run-script`, `build_level`, `run_script`, hidden editor, take over the open editor, Unreal MCP, editor tools, companion Unreal project, `codewrx unreal`, `unreal_*` tools, `.mcp.json`, `SceneCaptureToolset`, `ue-progress`, `ue-ready`, intro shell, `?args=/Game/…`, `bridge:open-level` | The export plays in an iframe; the `UnrealToolkit` plugin is the only bridge (origin pinned, never call a Blueprint by name). Cross-origin isolation on the page, the iframe and the files. Never write into a project you were told is read-only |
 | [Unity WebGL Game Platform](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-engine-platform.md) | Unity WebGL, Unity WASM, Unity player build, WebGL build, `createUnityInstance`, WebGL template, `.jslib`, `src/unity/`, `UnitySceneViewer`, UnityTemplate, `com.codewrx.webmessagebus`, install / add the Unity companion package, codewrxai/UnityToolkit, `WebMessageBus`, `CodewrxBridge`, `unity build --profile WebGL`, `?scene=` | **The one place Unity builds a player.** A Unity project with the Babylon Toolkit exporter (`com.babylontoolkit.editor`) is BabylonJS, not this. The `com.codewrx.webmessagebus` package is the only bridge; per-frame values never cross it |
 | [Modern ES6 Style Code Instructions](https://raw.githubusercontent.com/codewrxai/agent/main/references/node-esm.md) | ES6, ESM, `import`/`export`, npm project, TypeScript, node modules, bundlers, Vite, webpack — the DEFAULT style for all new code | ES6 is the preferred format. **Coding Practices — ENFORCED** apply to every line |
