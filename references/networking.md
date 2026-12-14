@@ -207,21 +207,6 @@ defaults; the package README lists every option. Config files, data folders and 
   port open for UDP and a host that forwards inbound UDP (VMs, Kubernetes, AWS NLB with `TCP_QUIC`); Fly.io, Railway,
   Render, DigitalOcean App Platform and Heroku run WebSocket only.
 
-**The game server token.** Version 2.0.0 or later needs a token to start, locally and on a host; 1.x versions need none.
-
-- **Where the user gets it:** the codewrx App Builder, **Settings → Game Servers**. It needs an active monthly plan. The
-  token starts with `cwgs_` and is shown once. One token runs any number of servers.
-- **Where it goes:** `GAME_SERVER_TOKEN` in the server's environment. Ask the user to set it themselves as a secret on
-  the host, or in their shell or a git-ignored `.env` for local work. There is no command line flag.
-  `createGameServer()` reads the variable too, so a server started from code needs no token in its code.
-- **Never** write it into game code, a `VITE_` variable, a Dockerfile, a recipe or any committed file, never print or log
-  it, and never ask the user to paste it into the chat. It belongs to the server only; players never need it.
-- It is **not** `GAME_SERVER_ADMIN_TOKEN` (the admin API's password) and not a player's `authToken`.
-- The server checks it with the App Builder (`https://codewrx.ai`, outbound HTTPS) before it takes players, and again
-  every hour. A running server survives up to 72 hours without reaching the App Builder; a start does not. When the token
-  is revoked or the plan ends, new players are refused within about an hour, matches finish within the drain time, and
-  the server stops.
-
 It also serves `/game-server/health`, `/game-server/ready`, `/game-server/info` and `/metrics`, applies abuse limits
 (`GAME_SERVER_ALLOWED_ORIGINS` for production origins, join rate, session and message caps), drains on `SIGTERM` and
 scales out over Redis.
