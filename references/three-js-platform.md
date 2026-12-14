@@ -188,8 +188,8 @@ authored data, never live components).
 
 `@threejs-toolkit/next/networking` is a one-to-one port of the Babylon Toolkit Networking (`networking.md` in
 `ThreeToolkit/docs/` documents the API; positions and rotations are `THREE.Vector3` / `THREE.Quaternion`, nodes are
-`Object3D`). It talks to the same Web Game Server. NetworkRigidbody drives a `NetworkPhysicsAdapter` the game provides,
-NetworkMecanimAnimator an `AnimationMixer`. The networked sample: `npm run game-server`, then open the two printed
+`Object3D`). It talks to the same Discord Game Server. NetworkRigidbody drives a `NetworkPhysicsAdapter` the game
+provides, NetworkMecanimAnimator an `AnimationMixer`. The networked sample: `npm run game-server`, then open the two printed
 `/play?mode=NetworkGameMode&token=…` URLs (Shared) or the two with `&net=dedicated` (dedicated server). Load the
 Colyseus client with `ColyseusTransport.ClientModule = await import("@colyseus/sdk")`.
 
@@ -198,8 +198,8 @@ The sample's `NetworkGameMode` (a `DefaultGameMode` subclass) creates a `Network
 moved in `fixedUpdateNetwork` from network input (WASD or the arrow keys, filled in `onInput`, read with `getInput`),
 so Shared and Server mode move it the same way; `NetworkTransform` replicates it.
 
-**Dedicated server (Server mode).** A three.js game can run authoritative on the Web Game Server: the dedicated scene's
-`sessionModule` names a local ES module whose `startDedicatedSession(context)` calls `startDedicatedServerSession`
+**Dedicated server (Server mode).** A three.js game can run authoritative on the Discord Game Server: the dedicated
+scene's `sessionModule` names a local ES module whose `startDedicatedSession(context)` calls `startDedicatedServerSession`
 from `@threejs-toolkit/next/headless` (Node only), which loads the `.glb` headless (textures stripped) and starts a
 `GameMode.Server` runner; browsers join as `GameMode.Client`. In the template: `/play?mode=NetworkGameMode&net=dedicated`
 joins the dedicated session (without `net=dedicated` it stays Shared), `npm run game-server` first runs
@@ -209,9 +209,9 @@ the server with the on-demand scene `three-sample`. The module and the page shar
 only, no physics engine on the server unless the module supplies a `NetworkPhysicsAdapter` — and the context contract
 are in `networking.md` §11.1.
 
-**Payments.** `PaymentsClient` from `@threejs-toolkit/next/paymentsclient` sells items and subscriptions through the Web
-Game Server's Xsolla checkout, and `LeaderboardClient` from `@threejs-toolkit/next/leaderboardclient` posts scores. Each
-loads alone, without the engine or a network session. They are the same classes as the Babylon Toolkit's, so both engines
+**Payments.** `PaymentsClient` from `@threejs-toolkit/next/paymentsclient` sells items and subscriptions through the
+Discord Game Server's Xsolla checkout, and `LeaderboardClient` from `@threejs-toolkit/next/leaderboardclient` posts scores.
+Each loads alone, without the engine or a network session. They are the same classes as the Babylon Toolkit's, so both engines
 share one ledger for a game id. Before writing a shop, read §17 of the Agent Reference's
 [networking.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/networking.md): the server setup, the
 sign-in, the rules and a complete example (change only the import paths).

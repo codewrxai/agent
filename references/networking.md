@@ -66,7 +66,7 @@ networking runs at the same frame time and renders pixel-identical to the runtim
 | Part | Where | What it does |
 |---|---|---|
 | Runtime | `TOOLKIT.*`, built into the toolkit runtime (UMD: `babylon.toolkit.js`; ESM: `@babylonjs-toolkit/next`; source `APP/src/pro/Networking`) | Runner, tick loop, state, prediction, interpolation, RPCs, lag compensation, scenes, host migration |
-| Session server | `@codewrx/web-game-server` — the Web Game Server (CLI `web-game-server`, image `ghcr.io/mackeyk24/web-game-server`; Colyseus 0.18.9, Node ≥ 22) | Rooms `fusion_session` (one per session name) and `fusion_lobby`; relay, Shared-mode store, host election, dedicated Server mode; opt-in TLS, auth and UDP |
+| Session server | `@codewrx/discord-game-server` — the Discord Game Server (CLI `discord-game-server`, image `ghcr.io/mackeyk24/discord-game-server`; Colyseus 0.18.9, Node ≥ 22) | Rooms `fusion_session` (one per session name) and `fusion_lobby`; relay, Shared-mode store, host election, dedicated Server mode; opt-in TLS, auth and UDP |
 | Browser client | `@colyseus/sdk` 0.18.5 | Never bundled by the toolkit: the exporter adds it to exported pages, ESM hosts import it (§4) |
 | Unity authoring | Built-in exporter components in `CanvasTools.dll` (Add Component → **Babylon Toolkit → Content Components → Network**); no kit folder to import | `NetworkSettings`, `NetworkObject`, `NetworkTransform`, `NetworkRigidbody`, `NetworkMecanimAnimator`, `HitboxRoot`, `Hitbox` |
 | Exporter option | **Babylon Toolkit Networking** (`NetworkLibrary`) | Adds the Colyseus client script to exported pages |
@@ -184,18 +184,19 @@ Rules:
 
 ### 4.3 The session server
 
-The server is the Web Game Server, `@codewrx/web-game-server` (Node ≥ 22), on npm and as a Docker image once
+The server is the Discord Game Server, `@codewrx/discord-game-server` (Node ≥ 22), on npm and as a Docker image once
 published. It loads the toolkit's UMD runtime and takes the `TOOLKIT.*` networking classes from it, so its session
 rules and its dedicated runner are the same code as the browser's. It holds no game code: never write a session server — run this one.
 
 ```bash
-npx @codewrx/web-game-server                              # Web Game Server <version> listening on ws://localhost:2567
-docker run -p 2567:2567 ghcr.io/mackeyk24/web-game-server
-npx web-game-server init                               # config file, .env.example, Dockerfile, deployment recipes
+npx @codewrx/discord-game-server                          # Discord Game Server <version> listening on ws://localhost:2567
+docker run -p 2567:2567 ghcr.io/mackeyk24/discord-game-server
+npx discord-game-server init                              # config file, .env.example, Dockerfile, deployment recipes
 ```
 
-Settings come from flags > `GAME_SERVER_*` environment variables > `web-game-server.config.(mjs|js|json)` >
-defaults; the package README lists every option. Three are opt-in and **off by default**:
+Settings come from flags > `GAME_SERVER_*` environment variables > `discord-game-server.config.(mjs|js|json)` >
+defaults; the package README lists every option. Config files, data folders and exported files under the older names
+(`web-game-server`, `babylon-game-server`) still load. Three settings are opt-in and **off by default**:
 
 - **TLS** — `--tls` with `--tls-cert-file`/`--tls-key-file` (reloaded on renewal), PEM text in
   `GAME_SERVER_TLS_CERT_PEM`/`_KEY_PEM`, or `--tls-dev-cert` for local work (mkcert; refused in production). Leave it
@@ -205,6 +206,21 @@ defaults; the package README lists every option. Three are opt-in and **off by d
 - **UDP** — `--udp` (needs `--tls`): WebTransport over HTTP/3 on the same port number, UDP beside TCP. It needs the
   port open for UDP and a host that forwards inbound UDP (VMs, Kubernetes, AWS NLB with `TCP_QUIC`); Fly.io, Railway,
   Render, DigitalOcean App Platform and Heroku run WebSocket only.
+
+**The game server token.** Version 2.0.0 or later needs a token to start, locally and on a host; 1.x versions need none.
+
+- **Where the user gets it:** the codewrx App Builder, **Settings → Game Servers**. It needs an active monthly plan. The
+  token starts with `cwgs_` and is shown once. One token runs any number of servers.
+- **Where it goes:** `GAME_SERVER_TOKEN` in the server's environment. Ask the user to set it themselves as a secret on
+  the host, or in their shell or a git-ignored `.env` for local work. There is no command line flag.
+  `createGameServer()` reads the variable too, so a server started from code needs no token in its code.
+- **Never** write it into game code, a `VITE_` variable, a Dockerfile, a recipe or any committed file, never print or log
+  it, and never ask the user to paste it into the chat. It belongs to the server only; players never need it.
+- It is **not** `GAME_SERVER_ADMIN_TOKEN` (the admin API's password) and not a player's `authToken`.
+- The server checks it with the App Builder (`https://codewrx.ai`, outbound HTTPS) before it takes players, and again
+  every hour. A running server survives up to 72 hours without reaching the App Builder; a start does not. When the token
+  is revoked or the plan ends, new players are refused within about an hour, matches finish within the drain time, and
+  the server stops.
 
 It also serves `/game-server/health`, `/game-server/ready`, `/game-server/info` and `/metrics`, applies abuse limits
 (`GAME_SERVER_ALLOWED_ORIGINS` for production origins, join rate, session and message caps), drains on `SIGTERM` and
@@ -621,7 +637,7 @@ Dedicated scenes are allow-listed in the server config file; only their `sceneRo
 ever loaded:
 
 ```js
-// web-game-server.config.mjs
+// discord-game-server.config.mjs
 export default {
     dedicated: {
         scenes: [{ name: "arena", gameId: "my-game", sceneRoot: "https://cdn.example.com/arena/", sceneFile: "Level01.gltf", projectScripts: [], sessionModule: null, maxPlayers: 8, onDemand: true, idleSeconds: 60 }],
@@ -643,7 +659,7 @@ module that runs the session instead of the Babylon runtime — the three.js pat
 one scene plus one boot entry:
 
 ```bash
-npx web-game-server --dedicated arena --game-id my-game \
+npx discord-game-server --dedicated arena --game-id my-game \
   --scene-root https://localhost:4444/scenes/ \
   --scene Level01.gltf
 ```
@@ -808,7 +824,7 @@ private async restartAfterHostMigration(oldRunner: NetworkRunner, token: HostMig
 
 | Original API feature | Instead |
 |---|---|
-| Photon Cloud: regions, NAT punch-through, cloud connection, `CustomPhotonAppSettings` | The Web Game Server (`serverUrl`); every peer is relayed |
+| Photon Cloud: regions, NAT punch-through, cloud connection, `CustomPhotonAppSettings` | The Discord Game Server (`serverUrl`); every peer is relayed |
 | Several runners in one page (`PeerMode.Multiple`) | One runner per page; `LoopbackHub` in tests |
 | Area-of-interest cell grid, gizmos | Radius areas (`addPlayerAreaOfInterest`) |
 | Capsule hitboxes, BVH tuning | Box and sphere hitboxes; `broadRadius` broad phase |
@@ -816,7 +832,7 @@ private async restartAfterHostMigration(oldRunner: NetworkRunner, token: HostMig
 | Send priorities, `SessionInfo.UpdateCustomProperties`, runner singletons, `SinglePlayerPause` | Every relevant changed object is sent each snapshot; set properties at `startGame`; plain fields or a scene `ScriptComponent` |
 | Addressable scenes | `NetworkSettings.sceneFiles` glTF files |
 | `[Networked]` / `[Rpc]` attributes, the weaver | `getNetworkedProperties()` / `getRpcDefinitions()` |
-| Photon leaderboards (none in Photon; PlayFab) | `TOOLKIT.LeaderboardClient` and the Web Game Server's leaderboards (§16) |
+| Photon leaderboards (none in Photon; PlayFab) | `TOOLKIT.LeaderboardClient` and the Discord Game Server's leaderboards (§16) |
 
 Known gaps: host migration has no timeout (if the elected host never rejoins, the room waits); at 150 ms a client's
 own vehicle can jolt for a few frames during a collision before both screens agree; the stats overlay over-counts
@@ -872,7 +888,7 @@ Exact signatures for every class are in the toolkit typings (ESM `@babylonjs-too
 
 ## 16. Leaderboards
 
-The Web Game Server ranks scores itself: boards, seasons, trust levels, abuse limits, an admin console page and
+The Discord Game Server ranks scores itself: boards, seasons, trust levels, abuse limits, an admin console page and
 backups, on by default, with no game code on the server. Boards come from a definitions file committed beside the
 server config (`leaderboards: { definitionsFile: "./leaderboards.json" }`, format in the server README, "The definitions
 file") or from the console; clients never create boards. Scores are integers (times in milliseconds), and each board
@@ -1037,9 +1053,9 @@ and backups).
 
 ## 17. Payments
 
-Players buy virtual items and subscriptions with real money, and the Web Game Server keeps the record of what each player
-owns, for every registered game. Xsolla is the **checkout only**: it shows its payment page (the Pay Station), takes the
-money as merchant of record and reports the paid order to the server with a signed webhook. Products, orders,
+Players buy virtual items and subscriptions with real money, and the Discord Game Server keeps the record of what each
+player owns, for every registered game. Xsolla is the **checkout only**: it shows its payment page (the Pay Station),
+takes the money as merchant of record and reports the paid order to the server with a signed webhook. Products, orders,
 entitlements, refunds and an admin console page are built into the server, with no game code on it. Never write your own
 checkout route, webhook handler, purchase storage or inventory, and never load Xsolla's widget script or its SDK: use
 `TOOLKIT.PaymentsClient`.
@@ -1079,7 +1095,7 @@ products that do not exist yet, so console edits survive restarts:
 
 ```json
 {
-    "format": "web-game-server-payments-catalog/1",
+    "format": "discord-game-server-payments-catalog/1",
     "products": [
         { "productId": "gold-pack", "gameId": "bt-arena", "displayName": "Gold Pack", "kind": "item", "sku": "arena_gold_500", "quantity": 500 },
         { "productId": "arena-pass", "gameId": "bt-arena", "displayName": "Arena Pass", "kind": "subscription", "planId": "arena_pass_monthly" }
