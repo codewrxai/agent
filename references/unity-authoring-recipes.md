@@ -1397,10 +1397,11 @@ few lines in a script component:
 
 | Unity service | Babylon-side version |
 |---|---|
-| In-App Purchasing | `TOOLKIT.PaymentsClient` and the Discord Game Server's Xsolla checkout (`networking.md` §17) |
+| In-App Purchasing | The Discord Game Client's shop (Xsolla checkout, `game-client.md`; `networking.md` §16) |
 | LevelPlay ads | Web ad SDKs (`project-installer.md`) |
 | Unity Gaming Services Multiplayer, Netcode for GameObjects, Mirror, Photon | Babylon Toolkit Networking (`networking.md`) — author `NetworkObject` / `NetworkTransform` / `NetworkRigidbody` from the exporter's built-in components (Add Component → Babylon Toolkit → Content Components → Network), never Unity's netcode components |
-| Vivox, Cloud Save, Remote Config | Web backends, WebRTC / WebSocket services |
+| Cloud Save, Authentication, Leaderboards, Friends | The Discord Game Client's saves, Discord sign-in, leaderboards, friends and invites (`game-client.md`) |
+| Vivox, Remote Config | Web backends, WebRTC / WebSocket services |
 | Localization | DOM/React i18n (`ui-design-system.md`, `react-framework.md`) |
 | Unity WebGL player settings, IL2CPP, Brotli | The web build in `project-installer.md` |
 

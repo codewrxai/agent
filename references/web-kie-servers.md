@@ -100,10 +100,10 @@ subcommand:
 
 | Subcommand | Server | Tool | Models |
 |---|---|---|---|
-| `image` (default) | kie-image | `generate_image` | Nano Banana 2, Imagen 4, Seedream, Flux-2, Qwen, … |
-| `video` | kie-video | `generate_video` | Kling, Bytedance Seedance, Grok Imagine |
-| `google` | kie-google | `generate_google_video` | Google Veo 3.1 (`veo3` / `veo3_fast` / `veo3_lite`) |
-| `sound` | kie-sound | `generate_sound` | Suno effects/ambience/music, ElevenLabs speech |
+| `image` (default) | kie-image | `generate_image` | Nano Banana 3 (transparent backgrounds), Seedream 5.5, Flux 3 Klein, Grok Image 2.0, Qwen 3, Imagen 4, … |
+| `video` | kie-video | `generate_video` | Kling 4.0 / 3.0, Seedance 2.5 / 2.5 Flash, Grok Imagine |
+| `google` | kie-google | `generate_google_video` | Google Veo 3.1 Lite (`veo3_lite`) |
+| `sound` | kie-sound | `generate_sound` | Suno V5 / V6 effects, ambience and music; ElevenLabs v2 / v4 speech |
 
 Because MCP is an open protocol, the same package works from **Claude Code, GitHub
 Copilot Chat (VS Code), Cursor, Windsurf, Zed**, and any other MCP client — one package,
@@ -152,50 +152,24 @@ Same shape under the client's `mcpServers` key, using the `node_modules/.bin/kie
 
 ## Available image models
 
-All models use the same `/api/v1/jobs/createTask` endpoint. Pass the exact slug as `model`.
+All image models use the `/api/v1/jobs/createTask` endpoint. Pass the exact id as `model`. A kie model id not listed here is passed through unvalidated (since 1.1.1): it goes to the same endpoint as `{ model, input }`, with that model's own fields in an optional `input` object, and kie's own message comes back if kie refuses it. Retired ids are still refused before anything is sent. Newest first per family.
 
-### Google / Nano Banana
+| Model id (image-to-image sibling) | Reference images (max) | Resolution | Transparent background |
+|---|---|---|---|
+| `nano-banana-3` **(default)** | 14 | 1K, 2K, 4K, 8K | yes |
+| `seedream/5-5-text-to-image` (`seedream/5-5-image-to-image`) | 10 | 1K, 1.5K, 2K, 3K | yes |
+| `flux-3/klein-text-to-image` (`flux-3/klein-edit-image`) | 10 | 1K, 2K, 4K | no |
+| `grok-imagine-image-2-0/text-to-image` (`grok-imagine-image-2-0/image-edit`) | 5 | — | no |
+| `qwen3/text-to-image` (`qwen3/image-to-image`) | 3 | 1K, 2K | no |
+| `nano-banana-2` | 14 | 1K, 2K, 4K | no |
+| `nano-banana-pro` | 8 | 1K, 2K, 4K | no |
+| `seedream/5-pro` | 10 | 1K, 2K | no |
+| `flux-2/pro`, `flux-2/flex` | 8 | 1K, 2K | no |
+| `google/imagen4-ultra`, `google/imagen4`, `google/imagen4-fast` | — | — | no |
+| `z-image` | — | — | no |
 
-| Slug | Description |
-|------|-------------|
-| `nano-banana-2` | **Default.** Text-to-image, up to 14 reference images |
-| `nano-banana-pro` | Pro image-to-image, up to 8 reference images |
-| `google/nano-banana-edit` | Image editing with prompt + reference images |
-| `google/imagen4-fast` | Google Imagen 4 Fast |
-| `google/imagen4` | Google Imagen 4 |
-| `google/imagen4-ultra` | Google Imagen 4 Ultra (highest quality) |
-
-### Seedream (ByteDance)
-
-| Slug | Description |
-|------|-------------|
-| `bytedance/seedream` | Seedream 3.0 |
-| `bytedance/seedream-v4-text-to-image` | Seedream 4.0 |
-| `seedream/4.5-text-to-image` | Seedream 4.5 |
-| `seedream/5-lite-text-to-image` | Seedream 5.0 Lite |
-
-### Flux-2
-
-| Slug | Description |
-|------|-------------|
-| `flux-2/flex-text-to-image` | Flux-2 text-to-image |
-| `flux-2/flex-image-to-image` | Flux-2 image-to-image |
-| `flux-2/pro-text-to-image` | Flux-2 Pro text-to-image |
-| `flux-2/pro-image-to-image` | Flux-2 Pro image-to-image (up to 8 reference images) |
-
-### Other
-
-| Slug | Description |
-|------|-------------|
-| `z-image` | Z-Image photorealistic |
-| `grok-imagine/text-to-image` | Grok Imagine text-to-image |
-| `grok-imagine/image-to-image` | Grok Imagine image-to-image |
-| `qwen/text-to-image` | Qwen text-to-image |
-| `qwen/image-to-image` | Qwen image-to-image |
-
-> Some models have unique input parameters (e.g. `image_size`, `guidance_scale`)
-> that are not exposed by this server — they will use model defaults.
-> See [docs.kie.ai](https://docs.kie.ai/market/quickstart) for full schemas.
+- Given `reference_paths`, a model with an image-to-image sibling switches to it automatically.
+- **Transparent backgrounds:** `background: "transparent"` renders a real alpha channel in one task on `nano-banana-3` or `seedream/5-5-text-to-image`, saved as a PNG (Nano Banana 3 can also give WebP with `output_format: "webp"`). It costs nothing extra. Never write "transparent background" into the prompt; set `background` instead. Any other model asked for `transparent` is refused with the list of models that support it.
 
 ### Usage
 
@@ -204,17 +178,20 @@ Ask the assistant in plain language, e.g.:
 > Use generate_image to make a daytime hero from `src/assets/PC1.webp` and
 > `src/assets/hero-car.jpg`, save it to `src/assets/hero.jpg`.
 
-Tool: `generate_image(prompt, out_path, reference_paths?, model?, aspect_ratio?, resolution?, output_format?)`.
+> Use generate_image to make a brass gear game icon with a transparent background, save it to `src/assets/icons/gear.png`.
+
+Tool: `generate_image(prompt, out_path, reference_paths?, model?, aspect_ratio?, resolution?, output_format?, background?)`.
 
 | Param | Default | Notes |
 |-------|---------|-------|
 | `prompt` | required | Text description of the image to generate. |
 | `out_path` | required | Where to save the image. |
-| `reference_paths` | — | Local image files to use as references / edit from (up to 14). |
-| `model` | `nano-banana-2` | See the image model list above. |
-| `aspect_ratio` | `16:9` | e.g. `16:9` \| `1:1` \| `4:3` \| `9:16`. |
-| `resolution` | `2K` | `1K` \| `2K` \| `4K`. |
-| `output_format` | `jpg` | `jpg` \| `png`. |
+| `reference_paths` | — | Local image files to use as references / edit from (limit per model above). |
+| `model` | `nano-banana-3` | See the image model list above. |
+| `aspect_ratio` | `auto` where the model accepts it, else `16:9` | e.g. `16:9` \| `1:1` \| `4:3` \| `9:16` \| `21:9`; each model accepts its own set. |
+| `resolution` | `2K` where the model offers one | `1K` \| `2K` \| `4K` \| `8K` (Nano Banana 3), or the model's own sizes above. |
+| `output_format` | the model's own default | `auto` \| `png` \| `jpeg` \| `jpg` \| `webp`, as each model accepts. `png` when `background` is `transparent`. |
+| `background` | `auto` | `auto` \| `transparent` \| `opaque`. `transparent` only on `nano-banana-3` and `seedream/5-5-text-to-image`. |
 
 ## Available video models
 
@@ -223,17 +200,20 @@ Tool: `generate_image(prompt, out_path, reference_paths?, model?, aspect_ratio?,
 | Slug | Description |
 |------|-------------|
 | `kling-3.0/video` | **Default.** Multi-shot, std/pro/4K modes, 3–15 s, optional audio |
+| `kling-4.0/reference-to-video` | Kling 4.0 — 3–30 s, 720p / 1080p / 4k, up to 10 reference images, aspect `auto` / 16:9 / 9:16 / 1:1 / 21:9 / 4:3 / 3:4 |
 | `kling-2.6/text-to-video` | Kling 2.6 text-to-video (5 or 10 s) |
 | `kling-2.6/image-to-video` | Kling 2.6 image-to-video (5 or 10 s) |
 | `kling-2.5/turbo-text-to-video-pro` | Kling 2.5 Turbo text-to-video Pro |
 | `kling-2.5/turbo-image-to-video-pro` | Kling 2.5 Turbo image-to-video Pro |
-| `kling-v2.1/master-text-to-video` | Kling V2.1 Master text-to-video |
-| `kling-v2.1/master-image-to-video` | Kling V2.1 Master image-to-video |
+
+Kling 2.1 Master (`kling-v2.1/master-*`) is retired by kie and refused; use `kling-3.0/video`.
 
 ### Bytedance (Seedance)
 
 | Slug | Description |
 |------|-------------|
+| `bytedance/seedance-2-5` | Seedance 2.5 — text/image-to-video, optional audio, 480p / 720p / 1080p / 4k, aspect includes `adaptive` |
+| `bytedance/seedance-2-5-flash` | Seedance 2.5 Flash — same, faster and cheaper, 480p / 720p |
 | `bytedance/seedance-2` | Seedance 2.0 — text/image-to-video, optional audio, 4–15 s, up to 1080p |
 | `bytedance/seedance-2-fast` | Seedance 2.0 Fast — same as above, faster/cheaper |
 | `bytedance/seedance-1.5-pro` | Seedance 1.5 Pro — 4/8/12 s durations, optional audio |
@@ -246,14 +226,16 @@ Tool: `generate_image(prompt, out_path, reference_paths?, model?, aspect_ratio?,
 
 | Slug | Description |
 |------|-------------|
-| `grok-imagine-video-1-5-preview` | Grok Imagine Video 1.5 Preview — 1–15 s, 480p/720p |
+| `grok-imagine-video-1-5-preview` | Grok Imagine Video 1.5 Preview — 1–15 s, 480p/720p/1080p |
 
 ## Image-to-video behavior by model family
 
-| Family | `image_paths[0]` | `image_paths[1]` |
+| Family | `image_paths[0]` | `image_paths[1]` and later |
 |--------|-----------------|-----------------|
-| Kling | first frame (`image_urls[0]`) | last frame (`image_urls[1]`) |
-| Bytedance | `first_frame_url` | `last_frame_url` |
+| Kling 2.x / 3.0 | first frame (`image_urls[0]`) | last frame (`image_urls[1]`) |
+| Kling 4.0 | reference (`image_urls`) | more references (up to 10) |
+| Seedance 2.5 / 2.5 Flash | `first_frame_url` | `reference_image_urls` |
+| Other Bytedance | `first_frame_url` | `last_frame_url` |
 | Grok | `image_urls[0]` (first frame / reference) | — |
 
 ### Usage
@@ -270,23 +252,21 @@ Tool: `generate_video(prompt, out_path, model?, image_paths?, aspect_ratio?, dur
 | `prompt` | required | Text description of the video / motion. |
 | `out_path` | required | Where to save the `.mp4`. |
 | `model` | `kling-3.0/video` | See the video model list above. |
-| `image_paths` | — | Local images for image-to-video. |
-| `aspect_ratio` | `16:9` | `16:9` \| `9:16` \| `1:1`. |
-| `duration` | `5` | Seconds. Valid range varies by model. |
-| `sound` | `false` | Generate audio (Kling / Bytedance). |
-| `resolution` | — | `480p` \| `720p` \| `1080p` (Bytedance / Grok). |
-| `mode` | `pro` | `std` \| `pro` \| `4K` — Kling 3.0 only. |
+| `image_paths` | — | Local images for image-to-video (see the table above). |
+| `aspect_ratio` | `16:9` | Each model accepts its own set (see above). |
+| `duration` | `5` | Whole seconds. Valid range varies by model (Kling 4.0: 3–30). |
+| `sound` | `false` | Generate audio (Kling 2.x / 3.0, Seedance). |
+| `resolution` | — | `480p` \| `720p` \| `1080p` \| `4k`, as each model offers (Kling 4.0, Seedance, Grok). |
+| `mode` | `pro` | `std` \| `pro` \| `4K` — Kling 3.0 only; refused on other models. |
 
 ## Available google video models
 
 | Slug | Description |
 |------|-------------|
-| `veo3_fast` | **Default.** Good balance of quality and speed |
-| `veo3` | Highest quality, most credits |
-| `veo3_lite` | Fastest/cheapest; supports `REFERENCE_2_VIDEO` with up to 3 reference images |
+| `veo3_lite` | **Default and only model.** 720p / 1080p / 4k; 4, 6 or 8 s; supports `REFERENCE_2_VIDEO` with up to 3 reference images |
 
-> These are the **only** models compatible with this server's dedicated Veo 3.1 endpoint
-> (`/api/v1/veo/generate`). For Kling, Bytedance, and Grok video models use `kie-video`.
+> kie retired `veo3` and `veo3_fast` on 2026-12-09; asking for either is refused with "use veo3_lite".
+> For Kling, Bytedance, and Grok video models use `kie-video`.
 
 ### Usage
 
@@ -301,8 +281,8 @@ Tool: `generate_google_video(prompt, out_path, image_paths?, model?, aspect_rati
 |-------|---------|-------|
 | `prompt` | required | Text description of the video / motion. |
 | `out_path` | required | Where to save the `.mp4`. |
-| `model` | `veo3_fast` | See the google video model list above. |
-| `image_paths` | — | Local images for image-to-video: 1 = animate around it, 2 = first + last frame, up to 3 = reference (veo3_lite only). |
+| `model` | `veo3_lite` | The only listed google video model; any other kie id is passed through unvalidated on the jobs endpoint. |
+| `image_paths` | — | Local images for image-to-video: 1 = animate around it, 2 = first + last frame, up to 3 = reference. |
 | `aspect_ratio` | `16:9` | `16:9` \| `9:16` \| `Auto`. |
 | `resolution` | `720p` | `720p` \| `1080p` \| `4k` (4k costs extra credits). |
 | `duration` | `8` | `4` \| `6` \| `8` seconds. |
@@ -318,9 +298,9 @@ that belongs to another kind is rejected before any paid task is submitted.
 
 | `kind` | Default model | All models | API |
 |---|---|---|---|
-| `sound_effect` (default) | `V5` | `V5`, `V5_5` | Suno `/api/v1/generate/sounds` |
-| `speech` | `elevenlabs/text-to-speech-multilingual-v2` | `elevenlabs/text-to-speech-multilingual-v2`, `elevenlabs/text-to-speech-turbo-2-5` | Market `/api/v1/jobs/createTask` |
-| `music` | `V5` | `V4`, `V4_5`, `V4_5PLUS`, `V4_5ALL`, `V5`, `V5_5` | Suno `/api/v1/generate` |
+| `sound_effect` (default) | `V5` | `V5`, `V5_5`, `V6`, `V6_1` | Suno `/api/v1/generate/sounds` |
+| `speech` | `elevenlabs/text-to-speech-multilingual-v2` | `elevenlabs/text-to-speech-multilingual-v2`, `elevenlabs/text-to-speech-turbo-2-5`, `elevenlabs/text-to-speech-v4`, `elevenlabs/text-to-speech-v4-turbo` | Market `/api/v1/jobs/createTask` |
+| `music` | `V5` | `V4`, `V4_5`, `V4_5PLUS`, `V4_5ALL`, `V5`, `V5_5`, `V6`, `V6_MINI`, `V6_WILD`, `V6_1`, `V6_1_WILD` | Suno `/api/v1/generate` |
 
 > `out_path` **must end in `.mp3`** — the server downloads the provider's audio bytes
 > and never transcodes. Parent directories are created; the file is only replaced on a
@@ -337,7 +317,7 @@ Tool: `generate_sound(prompt, out_path, kind?, model?, callback_url?, track_inde
 
 | Param (all kinds) | Default | Notes |
 |-------|---------|-------|
-| `prompt` | required | Effect description (max 500), exact spoken text (max 5000), or music description / lyrics. |
+| `prompt` | required | Effect description (max 500), exact spoken text (max 5000; 10000 on v4), or music description / lyrics. |
 | `out_path` | required | Local `.mp3` path. |
 | `kind` | `sound_effect` | `sound_effect` \| `speech` \| `music`. |
 | `model` | per kind | Exact slug from the table above. |
@@ -371,9 +351,9 @@ Tool: `generate_sound(prompt, out_path, kind?, model?, callback_url?, track_inde
 | `voice` | James (`EkK5I93UQWFDigLMpZcX`) | Supported ElevenLabs voice name or ID. |
 | `stability` | model default | `0`–`1`. |
 | `similarity_boost` | model default | `0`–`1`. |
-| `speech_style` | model default | `0`–`1`. Maps to ElevenLabs numeric `style`; named separately from music's textual `style`. |
-| `speed` | `1` | `0.7`–`1.2`. |
-| `language_code` | — | Two-letter ISO 639-1 code. **Turbo 2.5 only.** |
+| `speech_style` | model default | `0`–`1`. Maps to ElevenLabs numeric `style`; named separately from music's textual `style`. Not on v4 / v4 Turbo. |
+| `speed` | `1` | `0.7`–`1.2`. Not on v4 / v4 Turbo. |
+| `language_code` | — | Two-letter ISO 639-1 code. **Turbo 2.5, v4 and v4 Turbo only.** |
 
 ```json
 {
@@ -387,7 +367,8 @@ Tool: `generate_sound(prompt, out_path, kind?, model?, callback_url?, track_inde
 ```
 
 [Multilingual v2](https://docs.kie.ai/market/elevenlabs/text-to-speech-multilingual-v2) ·
-[Turbo 2.5](https://docs.kie.ai/market/elevenlabs/text-to-speech-turbo-2-5)
+[Turbo 2.5](https://docs.kie.ai/market/elevenlabs/text-to-speech-turbo-2-5) ·
+v4 and v4 Turbo (`elevenlabs/text-to-speech-v4`, `-v4-turbo`) take `voice`, `stability`, `similarity_boost` and `language_code` only.
 
 ### Music (`kind: music`)
 

@@ -27,7 +27,8 @@ Settle the game platform first (`reference.md` › **Which game platform is this
 ThreeJS is a renderer and a scene graph, not a game engine with an editor. Its game runtime is the library
 **`@threejs-toolkit/next`**: the Babylon Toolkit's script components, scene controllers, `SceneManager` lookups, the
 message bus and networking, with the same class names and lifecycle, on three.js. Never import `@babylonjs/*` or
-`@babylonjs-toolkit/*` into a ThreeJS project, and never mix the two game platforms in one project.
+`@babylonjs-toolkit/*` into a ThreeJS project, nor `phaser` or `@phaser-toolkit/*` (the same classes ported to Phaser
+for the Phaser game platform, `phaser-game-platform.md`), and never mix two game platforms in one project.
 
 | On BabylonJS | On ThreeJS |
 |---|---|
@@ -209,12 +210,13 @@ the server with the on-demand scene `three-sample`. The module and the page shar
 only, no physics engine on the server unless the module supplies a `NetworkPhysicsAdapter` — and the context contract
 are in `networking.md` §11.1.
 
-**Payments.** `PaymentsClient` from `@threejs-toolkit/next/paymentsclient` sells items and subscriptions through the
-Discord Game Server's Xsolla checkout, and `LeaderboardClient` from `@threejs-toolkit/next/leaderboardclient` posts scores.
-Each loads alone, without the engine or a network session. They are the same classes as the Babylon Toolkit's, so both engines
-share one ledger for a game id. Before writing a shop, read §17 of the Agent Reference's
-[networking.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/networking.md): the server setup, the
-sign-in, the rules and a complete example (change only the import paths).
+**Player services.** Sign-in, saves, profiles, leaderboards, the shop, invites and joining a room with the player's
+sign-in go through the Discord Game Client (`@codewrx/discord-game-client`), the same client every game platform uses; it loads
+without the engine or a network session. The ThreeJS template already carries it. Read the Agent Reference's
+[game-client.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/game-client.md) before writing any of
+them, and `networking.md` §16 for the one rule: player services through the Discord Game Client, gameplay over the network
+through the toolkit. The toolkit's older `LeaderboardClient` and `PaymentsClient` are gone (ThreeToolkit 2.0.0); its
+*Moving from the older clients* page ports a game that used them.
 
 ## 6. The message bus
 
@@ -395,8 +397,8 @@ report shows the gain.
 
 ## 11. Checklist
 
-- [ ] The project is ThreeJS (§1 markers) — no `@babylonjs/*` or `@babylonjs-toolkit/*` import; the toolkit is
-      `@threejs-toolkit/next`.
+- [ ] The project is ThreeJS (§1 markers) — no `@babylonjs/*`, `@babylonjs-toolkit/*`, `phaser` or `@phaser-toolkit/*`
+      import; the toolkit is `@threejs-toolkit/next`.
 - [ ] Gameplay is a registered `SceneController` plus script components, each class imported once in
       `src/three/system/three.tsx`.
 - [ ] React and the game talk only through `GameManager.EventBus` (`OnMessage`, `PostMessage`, `Request`, `Reply`).

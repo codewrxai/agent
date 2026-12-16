@@ -6,7 +6,7 @@ This platform runs inside a WebContainer, but it is **not** Bolt.new and **not**
 
 ### There is nothing to clone (BLOCKING — this replaces Step 0.3)
 
-* The project is **already scaffolded before you run**. The platform mounts the official starter of the project's game platform: ThreeTemplate for ThreeJS (`src/three/`), AppTemplate for BabylonJS (`babylonjs` ES6 packages + React + Vite, the ReactFramework submodule already mounted at `src/babylon`, `strict mode` already removed), UnityTemplate for Unity Engine and UnrealTemplate for Unreal Engine.
+* The project is **already scaffolded before you run**. The platform mounts the official starter of the project's game platform: ThreeTemplate for ThreeJS (`src/three/`), PhaserTemplate for Phaser (`src/phaser/`, a Phaser 4 2D game written as registered `SceneController` game modes on `@phaser-toolkit/next`: no companion project, `phaser-game-platform.md`), AppTemplate for BabylonJS (`babylonjs` ES6 packages + React + Vite, the ReactFramework submodule already mounted at `src/babylon`, `strict mode` already removed), UnityTemplate for Unity Engine, UnrealTemplate for Unreal Engine and WindowTemplate for Generic Engine (`src/window/`, any HTML game in a frame: no engine, its game page in `game/`, `generic-game-platform.md`).
 * **Do NOT clone `AppTemplate.git` or any other starter repo. Do NOT scaffold a new project. Do NOT re-run the installer.** The cloning procedure in Step 0.3 does not apply to this platform. The starter is mounted out-of-band, before your first turn.
 * **`git` is NOT available in this runtime.** Any instruction to clone, checkout, or add a submodule cannot be followed here. Prefer Node.js scripts over shell scripts.
 * The starter's packages are **already installed**. Run `npm install <pkg>` only to add something the project genuinely lacks — never as part of scaffolding.
@@ -27,10 +27,12 @@ npm install @babylonjs/core @babylonjs/gui @babylonjs/loaders @babylonjs/materia
 |---|---|---|
 | ThreeJS | No — without it the scene is built in code, and a note above the chat box says so | Its Blender companion project, through `blender_setup` / `blender_project` / `blender_run_script` / `blender_serve` (`three-js-platform.md` §7) |
 | BabylonJS | No — without it the scene is built in code, and a note above the chat box says so | A Unity companion project, its models made in Blender, exported to glTF when the bridge is connected and reports a Unity CLI |
+| Phaser | No — never; it has no companion project and never waits on the bridge | The project itself: `SceneController` game modes and `ScriptComponent`s from `@phaser-toolkit/next` in `src/scripts/`, with generated art and sounds in `public/assets/generated/` and textures drawn in code (`phaser-game-platform.md`) |
 | Unity Engine | Yes, with a Unity CLI reported | A Unity companion project, its models made in Blender, built as a WebGL player |
 | Unreal Engine | Yes, with Unreal Engine 5.9 or newer reported | An Unreal companion project, its models made in Blender, packaged for Wasm |
+| Generic Engine | Yes, with the bridge enabled and a helper online — no engine is checked, because there is no companion project | The project itself: the game page in `game/` (PixiJS, a Phaser game brought from elsewhere, another engine's web export or plain canvas code), bridged by `public/codewrx-bridge.js` (`generic-game-platform.md`) |
 
-**The creation gate.** "The bridge is installed and enabled" means the server's bridge is on, one of the user's paired helpers is online, and it reports the engine the platform needs. Until then the platform panel disables Unity Engine and Unreal Engine (never ThreeJS or BabylonJS) with the reason that names what is missing, and its **Set up the bridge** button opens the Desktop Client Bridge dialog with no project needed:
+**The creation gate.** "The bridge is installed and enabled" means the server's bridge is on, one of the user's paired helpers is online, and it reports the engine the platform needs. Until then the platform panel disables Unity Engine, Unreal Engine and Generic Engine (never ThreeJS, BabylonJS or Phaser) with the reason that names what is missing, and its **Set up the bridge** button opens the Desktop Client Bridge dialog with no project needed:
 
 | Missing | The reason shown |
 |---|---|
