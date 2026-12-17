@@ -7,7 +7,7 @@ Phaser is one of the six **game platforms** of the multi-platform stack: Babylon
 Unity WebGL, Unreal Engine WASM and Generic Engine. All six share the same React app shell, landing page, splash,
 overlay, navigation contract and message contract; the only real difference is what renders on the `/play` route. On
 this game platform `/play` renders `PhaserSceneViewer`, which creates one **Phaser 4** game on a canvas in the page and
-runs a **game mode** — a `SceneController` from **`@phaser-toolkit/next`**, written in TypeScript — that the agent
+runs a **game mode** — a `SceneController` from **`@phaserjs-toolkit/next`**, written in TypeScript — that the agent
 builds directly. It is the platform for 2D games written from scratch: sprites, Arcade Physics, tilemaps, cameras,
 tweens, particles.
 
@@ -25,7 +25,7 @@ Generic Engine project (`generic-game-platform.md`), not this one.
 | `react-framework.md` | The React chrome every game platform shares (splash, overlay, router, navigation adapters) |
 | `ui-design-system.md` | Where HUD and menus go, **Live HUD Values — ENFORCED**, **Per frame or not**, `useFrameLoop` |
 | `three-js-platform.md` | The game platform this one is modeled on: the same toolkit classes, game-mode registry, navigation contract and networking |
-| `PhaserToolkit/README.md`, `PhaserToolkit/docs/networking.md` | `@phaser-toolkit/next` itself: the Babylon / three → Phaser name table, the entry points and the networking API |
+| `PhaserToolkit/README.md`, `PhaserToolkit/docs/networking.md` | `@phaserjs-toolkit/next` itself: the Babylon / three → Phaser name table, the entry points and the networking API |
 | `generic-game-platform.md` | Generic Engine: an HTML game (a Phaser export among them) played in an iframe, for games not written here |
 | `project-installer.md` | Picking the starter by game platform (PhaserTemplate for Phaser) |
 | `game-client.md` | The Discord Game Client (sign-in, saves, leaderboards, the shop), the same on every game platform |
@@ -35,7 +35,7 @@ Generic Engine project (`generic-game-platform.md`), not this one.
 ## 1. What this game platform has — and what it does not
 
 Phaser is a complete 2D game framework: scenes, a loader, input, Arcade and Matter physics, cameras, tilemaps, tweens,
-particles, sound. Its game runtime is the library **`@phaser-toolkit/next`** (`PhaserToolkit/`): the Babylon Toolkit's
+particles, sound. Its game runtime is the library **`@phaserjs-toolkit/next`** (`PhaserToolkit/`): the Babylon Toolkit's
 script components, scene controllers, `SceneManager` lookups, the message bus and networking, with the same class names
 and lifecycle as on BabylonJS and ThreeJS, on Phaser 4. A **node** is any Phaser game object with a transform
 (`ToolkitNode`: a `Container`, `Sprite`, `Image`, `Zone` …); everything inside a game mode is still plain Phaser 4
@@ -43,18 +43,18 @@ code (`this.scene.add`, `this.scene.physics`, `this.scene.tweens`).
 
 | On ThreeJS | On Phaser |
 |---|---|
-| Game modes are `SceneController`s from `@threejs-toolkit/next`, registered with `SceneManager.RegisterClass` | **The same, from `@phaser-toolkit/next/scenemanager`**: a `SceneController` run by the toolkit's host scene `ToolkitScene`, with `loadAssets(load, data)` (in Phaser's `preload`) and `createScene(data)` (§5). A plain `Phaser.Scene` subclass registered the same way still works |
+| Game modes are `SceneController`s from `@threejs-toolkit/next`, registered with `SceneManager.RegisterClass` | **The same, from `@phaserjs-toolkit/next/scenemanager`**: a `SceneController` run by the toolkit's host scene `ToolkitScene`, with `loadAssets(load, data)` (in Phaser's `preload`) and `createScene(data)` (§5). A plain `Phaser.Scene` subclass registered the same way still works |
 | Script components with the Babylon Toolkit lifecycle | **The same**: `ScriptComponent` with `awake`, `start`, `ready`, `reveal`, `update`, `late`, `step`, `fixed`, `after`, `reset`, `destroy`, attached in code to a game object (`new Klass(gameObject, scene, properties)`) |
 | `Object3D`, `Vector3`, `Quaternion` | `ToolkitNode`; `x`, `y`, `rotation` (radians), `scaleX` / `scaleY`; `Phaser.Math.Vector2`; children are `Container.list` |
 | A GLB scene exported from Blender, served at `/scenes/` | **No scene file.** The game mode's `loadAssets(load)` queues images, atlases, tilemaps and audio from `public/` on Phaser's loader |
 | A Blender companion project through the Desktop Client Bridge | **No companion project** and no Desktop Client Bridge work: art is generated images and textures drawn in code |
-| `@threejs-toolkit/next/networking` | **`@phaser-toolkit/next/networking`**, the same port in 2D: `NetworkRunner`, `NetworkObject`, `NetworkBehaviour`, `NetworkTransform` replicating `x`, `y` and `rotation`, on the same wire format and Discord Game Server (§5b) |
-| `WindowMessageBus` over `window.postMessage` | **The same** `WindowMessageBus`, from `@phaser-toolkit/next/messaging` (§6) |
+| `@threejs-toolkit/next/networking` | **`@phaserjs-toolkit/next/networking`**, the same port in 2D: `NetworkRunner`, `NetworkObject`, `NetworkBehaviour`, `NetworkTransform` replicating `x`, `y` and `rotation`, on the same wire format and Discord Game Server (§5b) |
+| `WindowMessageBus` over `window.postMessage` | **The same** `WindowMessageBus`, from `@phaserjs-toolkit/next/messaging` (§6) |
 
 What is the same: the React chrome, `GameManager.EventBus` with the Babylon Toolkit EventBus API, the splash's
 `OnLoadProgress` / `OnLoadComplete` messages, the navigation-state contract, `SceneLoad`, and the **Game UI
-Performance — ENFORCED** rules. The toolkit here is `@phaser-toolkit/next`: never import `three`, `@babylonjs/*`,
-`@babylonjs-toolkit/*` or `@threejs-toolkit/*` into a Phaser project (nor `@phaser-toolkit/*` into any other), and
+Performance — ENFORCED** rules. The toolkit here is `@phaserjs-toolkit/next`: never import `three`, `@babylonjs/*`,
+`@babylonjs-toolkit/*` or `@threejs-toolkit/*` into a Phaser project (nor `@phaserjs-toolkit/*` into any other), and
 never mix two game platforms in one project.
 
 In the App Builder the platform id is `phaser` and its label is **Phaser**, first on the platform card (Phaser,
@@ -86,7 +86,7 @@ development, `/play?mode=<GameMode>` starts any registered game mode. The templa
 |---|---|
 | `src/phaser/system/viewer.tsx` | `BasePhaserViewer`: ONE `Phaser.Game` per mount in its own host element (`Phaser.AUTO`, `Phaser.Scale.RESIZE`, Arcade Physics with no gravity, `scene: []`), destroyed with `game.destroy(true)` on teardown |
 | `src/phaser/system/phaser.tsx` | `PhaserSceneViewer`, **the registration file**: reads the navigation state, adds the toolkit's `ToolkitScene` and every registered `Phaser.Scene` game mode, starts the named game mode, reports loading to the splash; imports each game mode and component file once |
-| `node_modules/@phaser-toolkit/next` | **The toolkit** (never edit it): `/scenemanager` (`ScriptComponent`, `SceneController`, `SceneManager`, `ScriptComponentLoop`, `ToolkitNode`), `/toolkitscene` (`ToolkitScene`, the only module that loads Phaser at run time; the viewer uses it), `/messaging` (`WindowMessageBus`, `getSharedMessageBus()`, `BridgeMessage`), `/protocol` (the message contract), `/networking` (§5b) |
+| `node_modules/@phaserjs-toolkit/next` | **The toolkit** (never edit it): `/scenemanager` (`ScriptComponent`, `SceneController`, `SceneManager`, `ScriptComponentLoop`, `ToolkitNode`), `/toolkitscene` (`ToolkitScene`, the only module that loads Phaser at run time; the viewer uses it), `/messaging` (`WindowMessageBus`, `getSharedMessageBus()`, `BridgeMessage`), `/protocol` (the message contract), `/networking` (§5b) |
 | `src/phaser/system/sceneload.ts` | `SceneLoad` → `/play` → generation bump (a game-mode restart remounts the viewer) |
 | `src/phaser/system/platform.tsx` | The router-agnostic navigation context: `useUnifiedNavigation`, `NavigationProvider`, `readNavStateStore` |
 | `src/phaser/classes/DefaultGameMode.ts` | The sample game and the Blank Canvas starting point: a top-down `SceneController` with Arcade Physics, gems, a following camera, a score, pause and `demo:ping` |
@@ -106,7 +106,7 @@ development, `/play?mode=<GameMode>` starts any registered game mode. The templa
 `src/routing/**` and `src/app.tsx` are the shell's wiring. Read them, copy from them, never edit them. The one
 exception is the import line per game mode in `src/phaser/system/phaser.tsx` (§5). `DefaultGameMode.ts` (a
 `SceneController`) and `PlayerMover.ts` (a `ScriptComponent`) are the reference implementations to copy from. Never
-edit `node_modules/@phaser-toolkit/next`.
+edit `node_modules/@phaserjs-toolkit/next`.
 
 ## 4. The viewer
 
@@ -141,7 +141,7 @@ starts behind the splash. Never two games alive.
 
 ## 5. Game modes and script components — where gameplay lives
 
-A game mode is a **`SceneController`** from `@phaser-toolkit/next/scenemanager`, in its own file in `src/scripts/`,
+A game mode is a **`SceneController`** from `@phaserjs-toolkit/next/scenemanager`, in its own file in `src/scripts/`,
 registered on import with `SceneManager.RegisterClass("<Name>", <Name>);` and picked by name: the prop, then the
 navigation state, then `?mode=` in development, else `DefaultGameMode`. **The class name, the file name and the
 registered name are identical.** Register it by adding `import "../../scripts/<Name>";` after the last import line of
@@ -177,9 +177,9 @@ the project's first game mode is already copied into `src/scripts/` and imported
 
 ```typescript
 import Phaser from "phaser";
-import { SceneController, SceneManager } from "@phaser-toolkit/next/scenemanager";
-import type { ScriptComponentProperties, ToolkitNode } from "@phaser-toolkit/next/scenemanager";
-import type { MessageData } from "@phaser-toolkit/next/messaging";
+import { SceneController, SceneManager } from "@phaserjs-toolkit/next/scenemanager";
+import type { ScriptComponentProperties, ToolkitNode } from "@phaserjs-toolkit/next/scenemanager";
+import type { MessageData } from "@phaserjs-toolkit/next/messaging";
 import { ShipSteering } from "./ShipSteering";
 
 /** Posted when the score changes. Data: `{ score: number }`. */
@@ -245,8 +245,8 @@ as the base class and no `loadAssets` / `createScene`:
 
 ```typescript
 import Phaser from "phaser";
-import { ScriptComponent, SceneManager } from "@phaser-toolkit/next/scenemanager";
-import type { ScriptComponentProperties, ToolkitNode } from "@phaser-toolkit/next/scenemanager";
+import { ScriptComponent, SceneManager } from "@phaserjs-toolkit/next/scenemanager";
+import type { ScriptComponentProperties, ToolkitNode } from "@phaserjs-toolkit/next/scenemanager";
 
 /** The turn rate when the properties give none, in degrees per second. */
 const DEFAULT_TURN_RATE = 180;
@@ -312,7 +312,7 @@ table).
 two kinds apart and the viewer starts it directly, with Phaser's own `init(data)`, `preload()`, `create(data)`,
 `update(time, delta)`, so projects written before the toolkit run unchanged. **Script components attached inside a
 plain scene tick only if that scene calls `ScriptComponentLoop.Bind(this)`** (from
-`@phaser-toolkit/next/scenemanager`) in `preload` or `create`; `ToolkitScene` does this for every controller. A plain
+`@phaserjs-toolkit/next/scenemanager`) in `preload` or `create`; `ToolkitScene` does this for every controller. A plain
 scene removes its bus handlers on `Phaser.Scenes.Events.SHUTDOWN` / `DESTROY`. New game modes are `SceneController`s.
 
 ### Switching scenes and restarting
@@ -330,7 +330,7 @@ scene removes its bus handlers on `Phaser.Scenes.Events.SHUTDOWN` / `DESTROY`. N
 
 ## 5b. Networking
 
-`@phaser-toolkit/next/networking` is the Babylon Toolkit Networking in 2D: a module-by-module copy of
+`@phaserjs-toolkit/next/networking` is the Babylon Toolkit Networking in 2D: a module-by-module copy of
 `@threejs-toolkit/next/networking` with the same class names (`NetworkRunner`, `NetworkObject`, `NetworkBehaviour`,
 `SimulationBehaviour`, `NetworkTransform`, `Networked.*`, `Rpc.define`, `NetworkInput`, `ChangeDetector`,
 `NetworkStats`), talking to the same Discord Game Server on the same wire format (network protocol 2).
@@ -377,7 +377,7 @@ definition, the runtime prefabs and the classes every peer registers.
 **Dedicated server (Server mode).** A Phaser game can run authoritative on the Discord Game Server, exactly as a
 three.js one does: the dedicated scene's `sessionModule` names a local ES module whose `startDedicatedSession(context)`
 calls `startDedicatedServerSession(context, { gameMode, registerGame, startArguments, onRunnerStarted })` from
-`@phaser-toolkit/next/headless` (Node only — never import it from browser code, it reaches jsdom). It installs a jsdom
+`@phaserjs-toolkit/next/headless` (Node only — never import it from browser code, it reaches jsdom). It installs a jsdom
 DOM shim once per process, boots a real `Phaser.HEADLESS` game (Arcade physics, Phaser's own loop stopped and stepped by
 `HeadlessFrameClock` at 60 fps), runs the registered `SceneController` game mode in a `ToolkitScene` and starts a
 `GameMode.Server` runner on it; browsers join as `GameMode.Client`. The handle is `{ runner, game, scene, stop() }`.
@@ -416,8 +416,8 @@ Client, gameplay over the network through the toolkit.
 ## 6. The message bus
 
 `GameManager.EventBus` (`src/phaser/globals.ts`) and `SceneManager.EventBus` are one `WindowMessageBus`, the
-toolkit's shared bus (`getSharedMessageBus()` from `@phaser-toolkit/next/messaging`, a page-wide singleton). It
-implements the contract of `@phaser-toolkit/next/protocol` (byte-identical to the other toolkits' and templates'
+toolkit's shared bus (`getSharedMessageBus()` from `@phaserjs-toolkit/next/messaging`, a page-wide singleton). It
+implements the contract of `@phaserjs-toolkit/next/protocol` (byte-identical to the other toolkits' and templates'
 `protocol.ts`): the Babylon Toolkit EventBus API — `OnMessage`, `PostMessage`, `RemoveHandler`, `ResetHandlers`,
 `Dispose` — plus `Request` (and `Reply` to answer one), over `window.postMessage` in the envelope
 `{ source: "eventbus", message, data?, binary?, requestId?, replyTo? }`.
@@ -507,7 +507,7 @@ lazy-loads `src/routing/router.tsx`; `vite.config.ts` puts `node_modules/phaser`
 `vite-engine-chunk-guard.ts` fails the build if a page-load chunk imports the `phaser` chunk or bundles any Phaser
 module itself. `src/pages/**`, `src/components/**` and `src/chrome/**` never import `phaser` at run time; the chrome
 imports `GameManager` from `../phaser/globals`, which imports Phaser with `import type` only and the bus from
-`@phaser-toolkit/next/messaging`, which loads no Phaser. `@phaser-toolkit/next/toolkitscene` is the toolkit's only
+`@phaserjs-toolkit/next/messaging`, which loads no Phaser. `@phaserjs-toolkit/next/toolkitscene` is the toolkit's only
 module that loads Phaser at run time, and only the viewer imports it. Import Phaser as `import Phaser from "phaser";`
 in game modes and components only.
 
@@ -550,13 +550,13 @@ Phaser 3. Before using an API from memory or a tutorial, check the installed pac
 ## 12. Checklist
 
 - [ ] The project is Phaser (`src/phaser/` with `src/phaser/system/phaser.tsx`, `phaser` in `package.json`); the
-      toolkit is `@phaser-toolkit/next` — no `three`, `@babylonjs/*`, `@babylonjs-toolkit/*` or `@threejs-toolkit/*`
+      toolkit is `@phaserjs-toolkit/next` — no `three`, `@babylonjs/*`, `@babylonjs-toolkit/*` or `@threejs-toolkit/*`
       import.
-- [ ] Gameplay is a `SceneController` from `@phaser-toolkit/next/scenemanager` in `src/scripts/<Name>.ts` (constructor
+- [ ] Gameplay is a `SceneController` from `@phaserjs-toolkit/next/scenemanager` in `src/scripts/<Name>.ts` (constructor
       alias `"<Name>"`, `loadAssets` / `createScene`) plus `ScriptComponent`s attached to game objects, each ending in
       `SceneManager.RegisterClass("<Name>", <Name>);` — class, file and registered name identical — and imported once
       in `src/phaser/system/phaser.tsx`. Nothing else in `src/phaser/classes/**`, `src/phaser/system/**`,
-      `src/routing/**`, `src/app.tsx` or `node_modules/@phaser-toolkit/next` was edited.
+      `src/routing/**`, `src/app.tsx` or `node_modules/@phaserjs-toolkit/next` was edited.
 - [ ] A plain `Phaser.Scene` game mode, if any, calls `ScriptComponentLoop.Bind(this)` before it attaches components.
 - [ ] Play starts only through `navigate('/play', { gameMode: '<Name>' })`; game modes switch with
       `this.scene.scene.start("ToolkitScene", { gameMode })`, and a full restart posts `SceneLoad`.
@@ -565,7 +565,7 @@ Phaser 3. Before using an API from memory or a tutorial, check the installed pac
 - [ ] React and the game talk only through `GameManager.EventBus` / `SceneManager.EventBus` (`OnMessage`,
       `PostMessage`, `Request`, `Reply`; asynchronous), with discrete events; each game mode removes its handlers in
       `destroy`.
-- [ ] Networked play uses `@phaser-toolkit/next/networking` (`NetworkRunner`, `NetworkBehaviour`, `NetworkTransform`)
+- [ ] Networked play uses `@phaserjs-toolkit/next/networking` (`NetworkRunner`, `NetworkBehaviour`, `NetworkTransform`)
       with the Colyseus client loaded at run time; player services go through the Discord Game Client.
 - [ ] Menus are React; the HUD is Phaser-drawn or DOM fed by one frame loop through refs; no per-frame value on the bus
       or in React state; the overlay's `game:pause` pauses the scene.

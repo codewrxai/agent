@@ -76,6 +76,10 @@ const KEY_CODES = Object.freeze({
     Backspace: 8, Tab: 9, Enter: 13, Shift: 16, Control: 17, Alt: 18, Escape: 27, " ": 32,
     ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40,
 });
+/** Windows virtual key code of F1; F2 … F24 follow it in order. */
+const FUNCTION_KEY_BASE_CODE = 112;
+/** A function key's DOM `key`, "F1" to "F24", with its number captured. */
+const FUNCTION_KEY_PATTERN = /^F([1-9]|1[0-9]|2[0-4])$/;
 
 /** Installed before any page script: a stub `navigator.getGamepads()` with one standard pad the rig controls. */
 const GAMEPAD_STUB_SOURCE = `(() => {
@@ -391,6 +395,19 @@ function domCodeForKey(keyName) {
 }
 
 /**
+ * The Windows virtual key code of a DOM `key`, which the page sees as `KeyboardEvent.keyCode`: the named keys, F1–F24,
+ * and for a single character its upper-case char code.
+ * @param {string} keyName DOM `key`.
+ * @returns {number}
+ */
+function windowsKeyCodeForKey(keyName) {
+    if (KEY_CODES[keyName] !== undefined) return KEY_CODES[keyName];
+    const functionKeyMatch = FUNCTION_KEY_PATTERN.exec(keyName);
+    if (functionKeyMatch !== null) return FUNCTION_KEY_BASE_CODE + Number(functionKeyMatch[1]) - 1;
+    return keyName.toUpperCase().charCodeAt(0);
+}
+
+/**
  * The text a key types: "\r" for Enter, the character for a printable key, none for the rest.
  * @param {string} keyName DOM `key`.
  * @returns {string | undefined}
@@ -408,8 +425,9 @@ function textForKey(keyName) {
  * @param {{ code?: string, holdMilliseconds?: number }} options DOM `code` (defaults from the key) and hold time.
  */
 async function pressKey(session, keyName, { code, holdMilliseconds = KEY_HOLD_MILLISECONDS }) {
-    const keyCode = KEY_CODES[keyName] ?? keyName.toUpperCase().charCodeAt(0);
-    const keyFields = { key: keyName, code: code ?? domCodeForKey(keyName), windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode };
+    // No nativeVirtualKeyCode: it takes the platform's own key code, and on macOS a Windows code in it (37 for
+    // ArrowLeft) stops a headless page producing frames — requestAnimationFrame and every game loop freeze for good.
+    const keyFields = { key: keyName, code: code ?? domCodeForKey(keyName), windowsVirtualKeyCode: windowsKeyCodeForKey(keyName) };
     await session.send("Input.dispatchKeyEvent", { type: "keyDown", ...keyFields, text: textForKey(keyName) });
     await delay(holdMilliseconds);
     await session.send("Input.dispatchKeyEvent", { type: "keyUp", ...keyFields });

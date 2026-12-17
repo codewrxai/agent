@@ -204,7 +204,7 @@ BabylonJS starter, exactly as before.
 |---|---|---|---|
 | **BabylonJS** (default) | `AppTemplate` (`StarterProjects/AppTemplate`, `https://github.com/codewrxai/AppTemplate.git`) | `BabylonSceneViewer` (`src/babylon/system/babylon.tsx`) | Nothing names another game platform; a Unity project with the Babylon Toolkit exporter supplies the levels |
 | **ThreeJS** | `ThreeTemplate` (`StarterProjects/ThreeTemplate`) | `ThreeSceneViewer` (`src/three/system/three.tsx`) | The game scene is a GLB built in Blender; the words ThreeJS / threejs / R3F |
-| **Phaser** | `PhaserTemplate` (`StarterProjects/PhaserTemplate`) | `PhaserSceneViewer` (`src/phaser/system/phaser.tsx`), one Phaser 4 game on a canvas in the page | A 2D game the agent writes in Phaser 4 (WebGL, Canvas fallback) on `@phaser-toolkit/next`: `SceneController` game modes and `ScriptComponent`s in `src/scripts/`, assets in `public/`; the word Phaser; no companion project and never gated on the Desktop Client Bridge |
+| **Phaser** | `PhaserTemplate` (`StarterProjects/PhaserTemplate`) | `PhaserSceneViewer` (`src/phaser/system/phaser.tsx`), one Phaser 4 game on a canvas in the page | A 2D game the agent writes in Phaser 4 (WebGL, Canvas fallback) on `@phaserjs-toolkit/next`: `SceneController` game modes and `ScriptComponent`s in `src/scripts/`, assets in `public/`; the word Phaser; no companion project and never gated on the Desktop Client Bridge |
 | **Unreal Engine WASM** | `UnrealTemplate` (`StarterProjects/UnrealTemplate`) | `UnrealSceneViewer` (`src/unreal/system/unreal.tsx`), the Wasm export in an iframe | The game is an Unreal Engine 5.9+ project packaged for the Wasm platform, with the `UnrealToolkit` plugin as its bridge |
 | **Unity WebGL** | `UnityTemplate` (`StarterProjects/UnityTemplate`) | `UnitySceneViewer` (`src/unity/system/unity.tsx`), the WebGL player build in an iframe | The game is a Unity WebGL player build, with the `com.codewrx.webmessagebus` package as its bridge |
 | **Generic Engine** | `WindowTemplate` (`StarterProjects/WindowTemplate`) | `WindowSceneViewer` (`src/window/system/window.tsx`), the game page in an iframe | The game is any HTML game — PixiJS, a Phaser game brought from elsewhere, another engine's web export or plain canvas code — in the project's `game/` folder, with `public/codewrx-bridge.js` as its bridge; no engine, no companion project and never gated on the Desktop Client Bridge |
@@ -212,8 +212,8 @@ BabylonJS starter, exactly as before.
 * ThreeTemplate, PhaserTemplate, UnrealTemplate, UnityTemplate and WindowTemplate are copies of AppTemplate with
   `src/babylon/` replaced by `src/three/`, `src/phaser/`, `src/unreal/`, `src/unity/` or `src/window/`, plus
   `src/messaging/` (the shared message contract) and without the content installer, which belongs to the Babylon
-  Toolkit runtime. PhaserTemplate has no Blender `content/` folder and takes its message contract from `@phaser-toolkit/next` instead of
-  `src/messaging/`; its networked sample runs on `@phaser-toolkit/next/networking` (Shared and Host / Client, no
+  Toolkit runtime. PhaserTemplate has no Blender `content/` folder and takes its message contract from `@phaserjs-toolkit/next` instead of
+  `src/messaging/`; its networked sample runs on `@phaserjs-toolkit/next/networking` (Shared and Host / Client, no
   dedicated server). WindowTemplate also carries the game page
   (`game/index.html`, `game/main.ts`) and the game-side bridge script `public/codewrx-bridge.js`. Each carries its own `SPEC.md`, and its game platform document says
   how to create a project from it, send a message each way and where the HUD goes: `three-js-platform.md`,

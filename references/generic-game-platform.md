@@ -11,7 +11,7 @@ Phaser game brought from elsewhere, another engine's web export, or plain canvas
 **`public/codewrx-bridge.js` script** is the message bridge between that game page and React.
 
 **A Phaser 2D game the agent writes from scratch belongs on the Phaser game platform** (`phaser-game-platform.md`):
-there Phaser runs in the page itself, game modes are registered `SceneController`s from `@phaser-toolkit/next` and the
+there Phaser runs in the page itself, game modes are registered `SceneController`s from `@phaserjs-toolkit/next` and the
 agent builds the game directly. Generic Engine is for any other HTML game, and for games that already exist as a web page.
 
 | Read together with | For |

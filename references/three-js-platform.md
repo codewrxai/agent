@@ -27,7 +27,7 @@ Settle the game platform first (`reference.md` › **Which game platform is this
 ThreeJS is a renderer and a scene graph, not a game engine with an editor. Its game runtime is the library
 **`@threejs-toolkit/next`**: the Babylon Toolkit's script components, scene controllers, `SceneManager` lookups, the
 message bus and networking, with the same class names and lifecycle, on three.js. Never import `@babylonjs/*` or
-`@babylonjs-toolkit/*` into a ThreeJS project, nor `phaser` or `@phaser-toolkit/*` (the same classes ported to Phaser
+`@babylonjs-toolkit/*` into a ThreeJS project, nor `phaser` or `@phaserjs-toolkit/*` (the same classes ported to Phaser
 for the Phaser game platform, `phaser-game-platform.md`), and never mix two game platforms in one project.
 
 | On BabylonJS | On ThreeJS |
@@ -397,7 +397,7 @@ report shows the gain.
 
 ## 11. Checklist
 
-- [ ] The project is ThreeJS (§1 markers) — no `@babylonjs/*`, `@babylonjs-toolkit/*`, `phaser` or `@phaser-toolkit/*`
+- [ ] The project is ThreeJS (§1 markers) — no `@babylonjs/*`, `@babylonjs-toolkit/*`, `phaser` or `@phaserjs-toolkit/*`
       import; the toolkit is `@threejs-toolkit/next`.
 - [ ] Gameplay is a registered `SceneController` plus script components, each class imported once in
       `src/three/system/three.tsx`.
