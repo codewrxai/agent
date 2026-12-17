@@ -14,7 +14,7 @@ Unity-system components and all physics**. No error. One line in the Editor log:
 Pro Tools Disabled: Exporting standard community edition content
 ```
 
-| | Community (no `license.json`) | Pro |
+| | Community (no `license.json`, no codewrx key) | Pro |
 |---|---|---|
 | Geometry, materials, textures, lightmaps, probes | ✅ | ✅ |
 | Scene metadata (skybox, IBL, fog, gravity, navigation) | ✅ | ✅ |
@@ -118,104 +118,101 @@ CloudProjectSettings.projectId        : ''                      <- EMPTY
 | `EnterprisePartner` with a specific org | ❌ **Blocked** — `projectId` and `organizationName` are both empty, so the org gate fails |
 | `EnterprisePartner` with org `"*"` | ✅ Works — a wildcard org is never org-checked |
 
-So for headless CI, prefer a seat-based plan, or a wildcard-org Enterprise licence. Note also that
+So for headless CI, prefer a **codewrx API key** (below — no file, no seed, no sign-in), a seat-based plan, or a
+wildcard-org Enterprise licence. Note also that
 `HasDeveloperSeat()` short-circuits on `IsPro()`, so the built-in owners list only helps **after** a valid
 licence file is already loading.
 
-#### The subscription path — coming, and much simpler (NOT LIVE YET)
+#### The codewrx API key — Pro with no licence file (exporter 9.39.0+)
 
-> ⚠️ **Not usable today.** The App Builder endpoint is not deployed and `SUBSCRIPTION_API_KEY` ships empty.
-> **Until it is live, `license.json` is the only way to get Pro.** This subsection describes the intended
-> behaviour so agent tooling can be written to prefer it once it ships.
-
-When the service is up the check becomes a single question — **does the signed-in Unity user's email have an
-active subscription?** If yes, that developer has full access. There is:
+**This is the simplest path to Pro, and the one to use for agent and CI work.** A developer with an active codewrx
+monthly plan makes a key in codewrx **Settings ▸ API Keys** (`cwx_` + 43 base64url characters, shown once, up to
+10 active keys, revocable at once). The Editor checks it with codewrx and holds **`SmallBusiness`** for the Editor
+session. There is:
 
 - **no `license.json`** — a subscriber legitimately has no licence file at all;
-- **no Project Settings ▸ Company Name match** — the EnterprisePartner `companyName` seed is irrelevant;
-- **no `productGUID` binding** — so nothing ties access to one specific Unity project;
-- **no expiry date check** — entitlement is checked live.
+- **no Project Settings ▸ Company Name match** and **no `productGUID` binding** — the seed rules above do not apply,
+  so the same key works in every project and on every machine;
+- **no Unity sign-in** — no Unity email is sent; the key is the identity;
+- **no expiry date** — `GetExpirationDate()` is `"never"`; entitlement is checked with codewrx instead.
 
-That removes every seed/binding rule in the table above, and with it the main reason a licence cannot be moved
-between projects or machines. For CI it means: sign in, and export.
+**Where the key comes from** — the first one set wins:
 
-**How it behaves in code** (already implemented in `ToolkitManager`, just waiting on the endpoint):
+| Source | Use |
+|---|---|
+| Environment variable **`CODEWRX_API_KEY`** of the Editor process | CI and agents. Wins over the saved key. The Editor reads its *own* environment, so set it before the Editor starts |
+| EditorPrefs **`BabylonToolkit.CodewrxApiKey`** | Per machine, saved with *Tools ▸ Babylon Toolkit ▸ Developer Options ▸ codewrx API Key…* (also linked from the Scene Exporter's licence foldout), or `ToolkitManager.SaveCodewrxApiKey(key)` (a blank value removes it) |
 
-```csharp
-// Blocking HTTP. Defaults to CloudProjectSettings.userName — the signed-in Unity account email.
-bool ok = ToolkitManager.HasActiveSubscription();          // or (email), or (email, force: true)
-```
+`CODEWRX_APP_URL` overrides the App Builder address (default `https://codewrx.ai`).
 
-A success registers the caller as the **authorized developer for the Editor session**, after which
-`IsPro()` → `true`, `GetLicenseType()` → `"PremiumContent"`, `GetLicenseOrg()` → `"*"`,
-`GetExpirationDate()` → `"never"`, and both `IsLicensee()` and `HasDeveloperSeat()` → `true`. Those values are
-chosen so every per-plan gate in `BuildProject` passes cleanly.
+> 🔴 **The key is a secret.** Never write it under `Assets/`, into the project, a client web app,
+> `game-backend.json` or a `VITE_` variable. The game's web app never needs it — its backend is tied to the
+> owner's account by its own pass.
 
-Two properties worth building around:
+**When it is checked.** Automatically, **once, at the start of `BuildProject`** whenever a key is set — so a plain
+`bt_export_level` with `CODEWRX_API_KEY` set exports as Pro. Explicitly with `unity command bt_license --refresh true`,
+the window's check button, or `ToolkitManager.HasActiveCodewrxKey(force: true)`. It is blocking HTTP (15 s timeout),
+cached for the session, and **never called from `IsPro()`**.
 
-- **It only ever GRANTS — it can never revoke.** A failed check (no network, service down, key unset) leaves
-  any local `license.json` working exactly as before. Calling it is therefore always safe.
-- **It is never called from `IsPro()`.** `IsPro()` runs *per component* during an export, so a lazy check
-  inside it would fire HTTP inside the export loop. **Your pipeline must call `HasActiveSubscription()`
-  explicitly, once, before exporting.** The result is cached for the session; pass `force: true` to re-ask.
+**What codewrx answers** (`POST <CODEWRX_APP_URL>/api/codewrx/key-check`, `Authorization: Bearer <key>`, service
+`unity_pro_tools`):
 
-**Recommended agent pattern once the service is live** — try the subscription, fall back to the licence file:
+| Answer | Editor session | `keyCheck` line |
+|---|---|---|
+| 200 `active` | Grants `SmallBusiness` | `active` |
+| 200 `notice` — the plan ended and its 14-day notice is open | Still grants `SmallBusiness` | `notice until <date>` |
+| 403 `subscription_required` — no active plan, notice over | Clears **only the key's own grant**; renew the plan in codewrx Settings | `refused: subscription_required` |
+| 401 `unknown_key` — mistyped or revoked | Clears only the key's own grant; make a new key | `refused: unknown_key` |
+| 429, 503, no network | **Changes nothing** — a fault never takes a grant away and is not cached, so the next call retries | `unreachable: <reason>` |
 
-```bash
-unity command eval 'bool sub = ToolkitManager.HasActiveSubscription();
-return "subscription=" + sub + " pro=" + ToolkitManager.IsPro() + " as=" + ToolkitManager.GetAuthorizedDeveloper();' \
-  --project-path "$PROJ"
-# then gate the export on IsPro() being true, whichever path granted it
-```
+A refusal never touches a `license.json` licence: a project with a valid file stays Pro.
 
-#### `GenerateDeveloperLicense()` — the one-call request path (ALSO NOT LIVE YET)
+After a grant: `IsPro()` → `true`, `GetLicenseType()` → `"SmallBusiness"`, `GetLicenseName()` → `"codewrx key …abcd"`,
+`GetLicenseSource()` → `"codewrx key"`, `GetExpirationDate()` → `"never"`, and `IsLicensee()` / `HasDeveloperSeat()`
+→ `true`, so every per-plan gate in `BuildProject` passes. The Editor log says
+`Pro Tools Active: SmallBusiness (codewrx key …abcd, active)`. (An App Builder automation grant still reports
+`PremiumContent`, source `automation`.)
 
-Alongside `HasActiveSubscription()`, the exporter exposes a method that *asks the service to issue a licence*
-for the signed-in Unity user, rather than checking an existing entitlement:
-
-```csharp
-// CanvasTools.CanvasToolsExporter - Professional Edition
-public static int GenerateDeveloperLicense()
-{
-    string devid = "3D-APP-BUILDER";
-    string email = CloudProjectSettings.userName;   // the signed-in Unity account email
-    return ExporterLicenser.PostLicenseWebRequest(devid, email);
-}
-```
-
-> ⚠️ **Present in the API, but it does not work yet** — it posts to the same undeployed App Builder endpoint
-> as `HasActiveSubscription()`. **Do not build a pipeline that depends on it.** `license.json` remains the
-> only working way to get Pro today. It is documented here so tooling can prefer it once the service ships.
-
-What to know when it does go live:
-
-- **No arguments, no seeds, no file.** The developer id is the fixed constant `"3D-APP-BUILDER"` and the
-  identity is `CloudProjectSettings.userName`, so there is nothing to configure — none of the
-  `companyName` / `productGUID` seed rules above apply.
-- **The Editor must be signed in.** `CloudProjectSettings.userName` is the one cloud field that *is*
-  populated in `-batchmode` (see the table above), which is what makes this viable headless — but it is
-  empty if the seat is not signed in, and the request will then carry no identity.
-- **It returns an `int`** — the web-request result, not a bool and not the licence itself. Never treat a
-  return value as proof of anything: re-check `ToolkitManager.IsPro()` afterwards to find out whether the
-  Editor session actually gained Pro.
-
-Probe before calling, exactly as with the dev server in §12.4 — older Toolkit builds do not have it:
+**Agent pattern** — key in the shell, refresh, gate on `IsPro()`:
 
 ```bash
-unity command eval 'var mi = typeof(CanvasTools.CanvasToolsExporter).GetMethod("GenerateDeveloperLicense",
-  System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-return mi != null ? "present" : "absent";' --project-path "$PROJ"
+export CODEWRX_API_KEY="cwx_…"     # the user's key; set before the Editor starts, never written to a file
+unity command bt_license --refresh true --project-path "$PROJ"
+# license    : SmallBusiness (codewrx key)
+# pro        : True
+# name       : codewrx key …abcd
+# codewrxKey : cwx_…abcd (CODEWRX_API_KEY)
+# keyCheck   : active
+unity command eval 'return ToolkitManager.IsPro();' --project-path "$PROJ"   # gate the export on True
 ```
+
+`bt_status` carries the same `license : <type> (<source>)` line, where the source is `automation`, `codewrx key`,
+`subscription email`, `license.json` or `none`. If `pro` is `False`, read `keyCheck`: `refused: …` is the owner's
+to fix in codewrx Settings, `unreachable: …` is worth one retry, `no key` means the Editor was started without
+`CODEWRX_API_KEY` (restart it from a shell that has it, or have the user save the key in the window).
+
+#### Legacy: the email subscription check
+
+`ToolkitManager.HasActiveSubscription(email)` asks codewrx whether the **signed-in Unity email** has an active
+subscription and grants `PremiumContent` for the session. It is kept for Editors already in the field; **new
+pipelines use the codewrx API key**. It needs a signed-in Unity account, and a build shipped without its endpoint
+key logs `Pro Tools: subscription checking is not configured in this build.` and changes nothing. Like the key
+check it only ever grants, is never called from `IsPro()`, and a fault leaves any `license.json` working.
+
+#### Legacy: `GenerateDeveloperLicense()`
+
+`CanvasToolsExporter.GenerateDeveloperLicense()` posts the signed-in Unity email to the old licence request path
+(developer id `"3D-APP-BUILDER"`) and returns an `int` web-request result, never proof of anything. **Do not build
+a pipeline on it** — use the codewrx API key. If something calls it, re-check `ToolkitManager.IsPro()` afterwards.
 
 #### Where the licence lives
 
 `Assets/[Config]/license.json` — an encrypted file, generated in-Editor by
 `Tools ▸ Babylon Toolkit ▸ Developer Options ▸ Generate Project License`. It is **per project**, so a newly
-created project has none and defaults to community. There are also two session-level `App Builder` paths
-that can *grant* Pro without a file — `ToolkitManager.HasActiveSubscription()` (check an entitlement) and
-`CanvasToolsExporter.GenerateDeveloperLicense()` (request one for the signed-in user). Both must be invoked
-explicitly, neither is called from `IsPro()`, neither ever revokes — and **neither works yet**: the endpoint
-they share is not deployed.
+created project has none and defaults to community. A **codewrx API key** grants Pro for the Editor session
+without any file (above), and so, for older setups, does the legacy email check. A session grant is never
+called from `IsPro()` and never revokes a licence file.
 
-**For agent and CI work:** copy a valid `license.json` into `Assets/[Config]/` as part of project setup, and
-gate the pipeline on `IsPro()` returning true before exporting anything you intend to ship.
+**For agent and CI work:** set `CODEWRX_API_KEY` in the Editor's environment (or copy a valid `license.json` into
+`Assets/[Config]/` as part of project setup), and gate the pipeline on `IsPro()` returning true before exporting
+anything you intend to ship.

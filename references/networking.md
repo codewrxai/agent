@@ -66,7 +66,7 @@ networking runs at the same frame time and renders pixel-identical to the runtim
 | Part | Where | What it does |
 |---|---|---|
 | Runtime | `TOOLKIT.*`, built into the toolkit runtime (UMD: `babylon.toolkit.js`; ESM: `@babylonjs-toolkit/next`; source `APP/src/pro/Networking`) | Runner, tick loop, state, prediction, interpolation, RPCs, lag compensation, scenes, host migration |
-| Session server | `@codewrx/discord-game-server` — the Discord Game Server (CLI `discord-game-server`, image `ghcr.io/mackeyk24/discord-game-server`; Colyseus 0.18.9, Node ≥ 22) | Rooms `fusion_session` (one per session name) and `fusion_lobby`; relay, Shared-mode store, host election, dedicated Server mode; opt-in TLS, auth and UDP |
+| Session server | `@codewrx/discord-game-server` — the Discord Game Server (CLI `discord-game-server`, image `ghcr.io/mackeyk24/discord-game-server`; Colyseus 0.18.9, Node ≥ 22) | Rooms `fusion_session` (one per session name) and `fusion_lobby`; relay, Shared-mode store, host election, dedicated Server mode; opt-in TLS, auth and UDP. From 3.0 a passive service of the owner's Game Backends, enabled by the owner's `CODEWRX_API_KEY` (§4.3) |
 | Browser client | `@colyseus/sdk` 0.18.5 | Never bundled by the toolkit: the exporter adds it to exported pages, ESM hosts import it (§4) |
 | Unity authoring | Built-in exporter components in `CanvasTools.dll` (Add Component → **Babylon Toolkit → Content Components → Network**); no kit folder to import | `NetworkSettings`, `NetworkObject`, `NetworkTransform`, `NetworkRigidbody`, `NetworkMecanimAnimator`, `HitboxRoot`, `Hitbox` |
 | Exporter option | **Babylon Toolkit Networking** (`NetworkLibrary`) | Adds the Colyseus client script to exported pages |
@@ -202,7 +202,8 @@ defaults; the package README lists every option. Config files, data folders and 
   `GAME_SERVER_TLS_CERT_PEM`/`_KEY_PEM`, or `--tls-dev-cert` for local work (mkcert; refused in production). Leave it
   off when the platform edge or a proxy terminates TLS.
 - **Auth** — `--auth --auth-mode shared-secret|jwt|webhook|custom` (`GAME_SERVER_AUTH_*`). Every join must carry a
-  token the server verifies at matchmaking; the game passes it as `startGame({ authToken })` (§5).
+  token the server verifies at matchmaking; the game passes it as `startGame({ authToken })` (§5). For custom servers
+  built on the library; the default 3.0 deploy needs none of it — its players sign in through their Game Backend (below).
 - **UDP** — `--udp` (needs `--tls`): WebTransport over HTTP/3 on the same port number, UDP beside TCP. It needs the
   port open for UDP and a host that forwards inbound UDP (VMs, Kubernetes, AWS NLB with `TCP_QUIC`); Fly.io, Railway,
   Render, DigitalOcean App Platform and Heroku run WebSocket only.
@@ -210,6 +211,57 @@ defaults; the package README lists every option. Config files, data folders and 
 It also serves `/game-server/health`, `/game-server/ready`, `/game-server/info` and `/metrics`, applies abuse limits
 (`GAME_SERVER_ALLOWED_ORIGINS` for production origins, join rate, session and message caps), drains on `SIGTERM` and
 scales out over Redis.
+
+#### The server's codewrx key — 3.0 is a passive service of the Game Backend
+
+From **3.0.0** the server is a passive service of its owner's **Game Backends**. The Game Backend is the only
+per-game setup; the server is deployed once, with one key, and serves every game of every Game Backend its owner has.
+
+- **The key.** The developer makes a `CODEWRX_API_KEY` in codewrx **Settings ▸ API Keys** (needs an active monthly
+  plan) and sets it in the **server's environment** as `CODEWRX_API_KEY` (or `GAME_SERVER_CODEWRX_API_KEY`, or
+  `codewrx.apiKey` in the config file). It is a secret: never in a page, a client web app, `game-backend.json` or a
+  `VITE_` variable. `CODEWRX_APP_URL` (`codewrx.appUrl`) overrides the App Builder address (default `https://codewrx.ai`).
+- **The check.** At start, then every 23 h (hourly after a fault), the server asks
+  `POST https://codewrx.ai/api/codewrx/key-check` (service `game_server`). The answer is a signed pass (up to 7 days,
+  kept as `codewrx-pass.json` beside the server's data, so a restart during a codewrx outage keeps working) and the
+  owner's Game Backends. Only `401 unknown_key` or `403 subscription_required` ends the pass; a 429, a 5xx or an outage
+  never refuses. A plan that ends keeps working through its 14-day notice.
+- **Who is admitted.** A player signed in through **any Game Backend of the key's owner** (the token the Discord Game
+  Client's `multiplayer(client).connection()` returns, §16). The server then asks that backend `can_play` for the
+  join's `gameId`, so the backend's play list decides. A backend made today works within minutes, no restart.
+  The server keeps no games list and no Discord sign-in of its own.
+- **When refused.** New joins, dedicated starts and voice starts are refused; **matches already in progress run to
+  their end.**
+- **State.** `/game-server/info` reports `codewrx: { state, validUntil, noticeEndsAt }`, `state` being `active`,
+  `notice`, `refused`, `missingKey` or `unchecked`; with `?supabaseUrl=<url>` it adds `servesBackend: true|false`.
+  It never lists the owner's backends and never carries the key or the pass. The start banner names the key state.
+- **Confirmed scores** travel with the server's pass (`x-codewrx-server-pass`) to the Game Backend; a score key is
+  only for game servers older than 3.0.
+
+> 🔴 **Never write a `games` list, `GAME_SERVER_GAMES` or Discord sign-in settings (`discordSignIn.*`,
+> `GAME_SERVER_DISCORD_SIGN_IN_ENABLED`, `GAME_SERVER_DISCORD_CLIENT_ID`, `GAME_SERVER_DISCORD_CLIENT_SECRET`,
+> `GAME_SERVER_DISCORD_REDIRECT_URI`, `GAME_SERVER_DISCORD_RETURN_ORIGINS`, `GAME_SERVER_DISCORD_SESSION_DAYS`) for a
+> 3.0 server.** Set up the game's Game Backend (`game-client.md`) and the
+> server's `CODEWRX_API_KEY`; that is the whole setup. Leftover 1.x / 2.x settings (`games`, `GAME_SERVER_GAMES`,
+> `discordSignIn.*` and those six variables, `games[].supabase`, `leaderboards.*`) are ignored with one warning each; `payments.*` and the
+> `GAME_SERVER_XSOLLA_` / `GAME_SERVER_PAYMENTS_` variables still stop the start (exit 2). To carry 1.x games, invites
+> and bans into a Game Backend, run the `1.1.0` bridge (npm tag `legacy-1`) once and export them.
+
+**Local two-tab tests** need neither a key nor a Game Backend: start the server with
+`development.localTestSessions: true` (`GAME_SERVER_DEVELOPMENT_LOCAL_TEST_SESSIONS=true`; refused under
+`NODE_ENV=production`; the banner says `local test sessions: development only`). A script that starts the server
+with `createGameServer` calls `findGameServerState().testSessions.issue(profile, gameId)` — both imported from
+`@codewrx/discord-game-server` itself in one import, so they share the server's module instance, as the ThreeTemplate's
+`npm run game-server` does — to sign one token per tab (`grant.token`, in-memory key, 12 h). The tab passes it as `startGame({ authToken })`, and it is admitted
+for its own `gameId` with no play check.
+
+| Refusal on join | Why | Fix |
+|---|---|---|
+| `ApiKeyRequired` (403) | No `CODEWRX_API_KEY` on the server, or codewrx does not know it (revoked, mistyped) | Set a key from codewrx Settings ▸ API Keys in the server environment |
+| `SubscriptionRequired` (403) | The key's owner has no active plan and the notice is over | Renew the plan; the next check restores the server |
+| `CodewrxUnreachable` (503) | No pass yet (codewrx has never answered this server), or the held pass expired during an outage | Wait; it retries hourly. A running server keeps a valid pass (up to 7 days) through an outage |
+| `InvalidAuthentication`, detail `notYourBackend` (401) | The player signed in through a Game Backend this key's owner does not have | Deploy the server with the key of the account that owns the game's backend |
+| `ConnectionRefused`, detail `gameNotInBackend` (403) | The backend has no game with the join's `gameId` | Add the game to the Game Backend, or fix the `gameId` |
 
 Point the game at it with `NetworkSettings.serverUrl` (authored in Unity) or `startGame({ config: { serverUrl } })`.
 Keep the URL in one place in game code: `ws://localhost:2567` while developing, the user's hosted `wss://` address for
@@ -637,7 +689,8 @@ export default {
 | From the admin API | `POST /game-server/admin/dedicated` `{ sceneName, sessionName }` with `Authorization: Bearer <GAME_SERVER_ADMIN_TOKEN>` |
 | On demand | A `Client` join with `sessionProperties: { dedicatedScene: "arena" }` for a scene with `onDemand: true`; it closes once empty for the reconnect grace plus `idleSeconds` |
 
-`gameId` is required: the game whose clients may join the scene's sessions. `sceneRoot` is an `http(s)://` URL or a
+`gameId` is required: the game whose clients may join the scene's sessions. A 3.0 server starts dedicated sessions
+only while its `CODEWRX_API_KEY` is accepted (§4.3). `sceneRoot` is an `http(s)://` URL or a
 folder on the server (the exporter's dev server while developing). `sessionModule` (default `null`) names a local ES
 module that runs the session instead of the Babylon runtime — the three.js path below.
 `limits.maxDedicatedSessions` (default 4) caps them per process. The legacy single-session flags still work and become
@@ -772,7 +825,8 @@ private async restartAfterHostMigration(oldRunner: NetworkRunner, token: HostMig
 - **Stats overlay:** `NetworkStats.show(runner)` (F8 toggles) shows ping, ticks, bytes, re-simulations and
   corrections, with sliders for simulated latency, jitter and loss. From code:
   `runner.transport.conditions.latencyMs / jitterMs / lossPercent`. Always test at 150 ms and 2 % loss.
-- **Live check:** start the server, open the exported page in two headless browser pages with the same session name
+- **Live check:** start the server (with `development.localTestSessions` and a test token per tab when no Game
+  Backend is set up, §4.3), open the exported page in two headless browser pages with the same session name
   (one per player), drive both, and screenshot both. Compare positions numerically (`runner.findObject(id)` from
   page script) — "both screens agree" is the pass condition. Use the user's headless browser rule; never a visible
   browser the user may be playing in.
@@ -799,6 +853,7 @@ private async restartAfterHostMigration(oldRunner: NetworkRunner, token: HostMig
 | `InvalidAuthentication: no token was sent` / `…: the token is not valid…` | Server auth is on: pass `startGame({ authToken })` with a token the server's auth mode accepts (check the JWT's issuer, audience and key) |
 | `AuthenticationTicketExpired: the token has expired` | Fetch a fresh token from the identity provider, then start again |
 | `IncompatibleConfiguration: … network protocol …` | The server and the game's runtime speak different `NETWORK_PROTOCOL_VERSION`s — update the side the message names |
+| `ApiKeyRequired` / `SubscriptionRequired` / `CodewrxUnreachable` / `notYourBackend` / `gameNotInBackend` on join | The server's codewrx key or the player's Game Backend — see the refusal table in §4.3 |
 | `ConnectionRefused: the origin … is not allowed` | Add the page's origin to the server's `GAME_SERVER_ALLOWED_ORIGINS` |
 | `ConnectionRefused: too many join requests …` | Over the per-address join rate; behind a shared proxy set `GAME_SERVER_TRUST_PROXY`, else stop the retry loop |
 | `ConnectionRefused: the game server does not offer WebTransport…` | `transportPreference: WebTransport` without server UDP (or the browser lacks WebTransport) — use `Auto` |

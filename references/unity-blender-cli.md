@@ -1504,9 +1504,8 @@ the `measure` verb.
 
 Blender produces geometry, skinning, materials and animation. It **cannot** add Babylon Toolkit
 `extras.metadata.components` — Rigidbody, Animator, AudioSource, NavMeshAgent and the rest come from **Unity**,
-and only under a Pro licence (`unity-exporter-cli.md` §0). That licence must come from a valid
-`Assets/[Config]/license.json`: the two service-based grant paths (`ToolkitManager.HasActiveSubscription()`
-and `CanvasToolsExporter.GenerateDeveloperLicense()`) exist in the API but **do not work yet**. A community
+and only under a Pro licence (`unity-exporter-cli.md` §0): the user's codewrx API key (`CODEWRX_API_KEY` in the
+Editor's environment, exporter 9.39.0+) or a valid `Assets/[Config]/license.json` (`unity-exporter-licensing.md`). A community
 export still writes your Blender geometry and skinning perfectly — it just silently drops every component.
 
 So:

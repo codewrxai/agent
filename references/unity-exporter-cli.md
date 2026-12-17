@@ -138,8 +138,8 @@ Nothing exports until **every** one of these holds. Skipping any of them fails q
    future project self-bootstrap.
 5. **`npm install` in the project root** — §5.2. The panel writes `package.json`; npm turns it into the
    local `tsc` every script-compiling build needs.
-6. **A valid `Assets/[Config]/license.json`** — §0 Licensing. Without it the build still succeeds but silently drops
-   every interactive component.
+6. **A Pro licence** — §0 Licensing: `CODEWRX_API_KEY` in the Editor's environment (simplest), or a valid
+   `Assets/[Config]/license.json`. Without one the build still succeeds but silently drops every interactive component.
 
 ### The three things that most often make a build fail
 
@@ -147,7 +147,7 @@ Verified the hard way — a build that produced *nothing useful* until all three
 
 | # | Precondition | Symptom when missing |
 |---|---|---|
-| 1 | `Assets/[Config]/license.json` present and validating | Builds fine, but the glTF has geometry and **no interactive components** |
+| 1 | A Pro licence — `CODEWRX_API_KEY` set and active (`bt_license`), or `Assets/[Config]/license.json` validating | Builds fine, but the glTF has geometry and **no interactive components** |
 | 2 | `npm install` run in the **project root** | Any build with `CompileProjectScript = true` fails — no `node_modules/typescript/bin/tsc` |
 | 3 | The **right scene** open | A fresh Editor session opens the *template's* default scene; you silently export that one, and it usually dies on `Lightmapping.lightingSettings is null` |
 
@@ -170,6 +170,14 @@ To *view* the result in a browser, start the Toolkit development web server — 
 ### Licensing
 
 Whether an export is interactive depends on the Babylon Toolkit licence. Read [unity-exporter-licensing.md](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-licensing.md) before your first export, or when components are missing from an export.
+
+**The simplest Pro licence is the user's codewrx API key** (exporter 9.39.0+): made in codewrx **Settings ▸ API
+Keys** by a developer with an active monthly plan, it grants `SmallBusiness` for the Editor session with no
+`license.json`, no Company Name seed and no Unity sign-in. Set `CODEWRX_API_KEY` in the environment the Editor
+starts from (a human saves it once per machine with *Tools ▸ Babylon Toolkit ▸ Developer Options ▸ codewrx API Key…*),
+run `unity command bt_license --refresh true`, and gate the export on `ToolkitManager.IsPro()`. `BuildProject` also
+checks a set key once by itself. The key is a secret: never under `Assets/`, in the project, a client web app,
+`game-backend.json` or a `VITE_` variable.
 
 ### Version requirements — check these FIRST
 
@@ -1596,7 +1604,7 @@ and errors surface to the CLI automatically, and the commands appear in `unity l
 > | Source | `Packages/com.babylontoolkit.editor/Editor/CLI/BabylonToolkitCliCommands.cs` |
 > | Assembly | `Packages/com.babylontoolkit.editor/Editor/CLI/BabylonToolkit.Editor.CLI.asmdef` |
 > | Activation | The asmdef has `versionDefines` on `com.unity.pipeline` → `BT_UNITY_PIPELINE` and a matching `defineConstraints`. Without the Unity Pipeline package the assembly is **skipped** (the exporter still compiles); the moment `com.unity.pipeline` is in `Packages/manifest.json` the next domain reload compiles it and the `bt_*` commands register. No menu item, no copy step. |
-> | Commands | `bt_status`, `bt_refresh`, `bt_export_level`, `bt_export_prefab`, `bt_export_animation`, `bt_devserver_start`, `bt_devserver_status`, `bt_build_project`, `bt_build_game_assets`, `bt_build_game_assets_status`, `bt_deploy_targets`, `bt_deploy`, `bt_deploy_status` |
+> | Commands | `bt_status`, `bt_license`, `bt_refresh`, `bt_export_level`, `bt_export_prefab`, `bt_export_animation`, `bt_devserver_start`, `bt_devserver_status`, `bt_build_project`, `bt_build_game_assets`, `bt_build_game_assets_status`, `bt_deploy_targets`, `bt_deploy`, `bt_deploy_status` |
 > | Verify | `unity list --format json | grep bt_` — if empty, run `unity command recompile` + `recompile_status`, and confirm all three packages are installed (§4.1). A project in Safe Mode never registers anything. |
 >
 > **How to use it:** every command takes the global flags (`--project-path`, `--timeout`, `--format json`,
@@ -1621,7 +1629,8 @@ and errors surface to the CLI automatically, and the commands appear in `unity l
 
 | Command | Parameters (default) | What it does | Returns |
 |---|---|---|---|
-| `bt_status` | — | Readiness report, no side effects | Lines: `unity`, `toolkit` (package version), `scene`, `pro`, `exportRoot`, `sceneDir`, `sceneFmt` / `prefabFmt` (`EditorExportFormat`: `0` GLTF, `1` GLB), `metadata`, `compiling`, `baking`, `devserver` |
+| `bt_status` | — | Readiness report, no side effects | Lines: `unity`, `toolkit` (package version), `scene`, `pro`, `license` (`<type> (<source>)`, e.g. `SmallBusiness (codewrx key)`; 9.39.0+), `exportRoot`, `sceneDir`, `sceneFmt` / `prefabFmt` (`EditorExportFormat`: `0` GLTF, `1` GLB), `metadata`, `compiling`, `baking`, `devserver` |
+| `bt_license` | `refresh` (`false`) | 9.39.0+. Reports the Pro licence and the codewrx API key behind it, masked. `--refresh true` re-checks the key with codewrx first: a grant makes the session `SmallBusiness`, a refusal clears only the key's own grant, a fault changes nothing (unity-exporter-licensing.md) | Lines: `license` (`<type> (<source>)`), `pro`, `name`, `codewrxKey` (`cwx_…abcd (CODEWRX_API_KEY\|EditorPrefs)` or `not set`), `keyCheck` (`active`, `notice until …`, `refused: …`, `unreachable: …`, `no key`, `not checked`), `automation` |
 | `bt_refresh` | `force` (`false`) | `AssetDatabase.Refresh` (forced synchronous re-import with `--force true`). Use after replacing `CanvasTools.dll`; the domain reload drops the server, so poll `eval 'return true;'` | `refreshed compiling=<bool>` |
 | `bt_export_level` | `scene` (active scene), `filename`, `folder` (export root), `geometryOnly` (`true`), `compileScripts` (`false`) | Throws if compiling or a bake is running. Opens `scene` (**asset path**, `OpenSceneMode.Single`), runs an `Automate` build. `geometryOnly` switches off the web page and PWA (and script compile unless `compileScripts`) for this call, then restores the settings | Absolute path of the scene file (`<root>/<DefaultScenePath>/<SceneFilename>`) |
 | `bt_export_prefab` | `paths` (current selection), `filename` (first target's name), `folder` (`<root>/<DefaultScenePath>`), `metadata` (`true`) | Comma-separated entries, resolved like Build All Game Assets finds its roots (never `GameObject.Find`): a **bare name** (`Crate`) matches only a **root** of the loaded scene(s), by exact name — a root wins over any same-named nested object; a **slash path** (`Props/Crate` or `/Props/Crate`) is an exact path from a root, one direct child per segment. Inactive objects are found; names with spaces or dots match exactly; duplicates (the same object twice) export once; blank entries are ignored. Every entry is checked first, and **any bad entry fails the call with nothing written**: the error (`Nothing exported — N of M entries did not resolve:`) lists each bad entry — an ambiguous one with every match by full path (prefixed `[SceneName]` when several scenes are loaded), a name that is not a root with the nested paths where it was found (pass one of those instead), an empty segment (`A//B`), or not found at all. With no scene objects open it fails with `No open scene with objects to export`. `EditorBuildType.Scene` + a selection ⇒ asset container: no skybox / IBL / fog / navmesh / scene physics (§10). Uses `PrefabFileFormat`; writes straight into `folder` | Absolute path of the container |
@@ -2109,7 +2118,7 @@ unity command package_status                                                    
 unity pipeline upgrade | list | list-versions --format json
 
 # CLI bridge (§11) — ships in com.babylontoolkit.editor 9.25.1+, active whenever com.unity.pipeline is installed
-unity command bt_status | bt_refresh [--force true] | bt_export_level [--scene <asset path>] [--geometryOnly false] [--compileScripts true]
+unity command bt_status | bt_license [--refresh true] | bt_refresh [--force true] | bt_export_level [--scene <asset path>] [--geometryOnly false] [--compileScripts true]
 unity command bt_export_prefab --paths <a,b> [--folder <abs>] | bt_export_animation --path <p> | bt_build_project
 
 # Development web server (§12)
@@ -2120,8 +2129,9 @@ http://localhost:8888/scenes/Level01.gltf             # the raw exported asset (
 
 # Licence (§0) - check BEFORE trusting any export; community silently drops components
 unity command eval 'return "pro=" + ToolkitManager.IsPro() + " type=" + ToolkitManager.GetLicenseType();'
-# NOT LIVE YET: ToolkitManager.HasActiveSubscription() and CanvasToolsExporter.GenerateDeveloperLicense()
-#               both hit an undeployed endpoint - license.json is the only working path today
+export CODEWRX_API_KEY="cwx_…"                   # codewrx Settings > API Keys; set before the Editor starts (9.39.0+)
+unity command bt_license --refresh true          # license : SmallBusiness (codewrx key) - then gate on IsPro()
+# or license.json in Assets/[Config]/. Legacy: HasActiveSubscription(email), GenerateDeveloperLicense() - do not build on them
 
 # Live Editor  (every command: unity-editor-commands.md)
 unity command --project-path <p>           # readiness check AND the catalog (+ --query --tag --group_by --detail)
