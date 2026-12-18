@@ -66,8 +66,9 @@ print(next((e['location'] for e in d if e['version'] == want), ''))")
 
 # 3. The Editor's REAL pid, from the CLI. "$!" is the shell's job id, which under
 #    Git Bash is NOT a Windows pid - stopping the Editor with it silently fails.
+#    CLI 1.3.0 renamed `unity pipeline list` to `unity pipeline editors`; older CLIs only know the first.
 editor_pid(){
-  unity pipeline list --format json 2>/dev/null | BT_PROJ="$PROJ" python3 -c "
+  { unity pipeline editors --format json 2>/dev/null || unity pipeline list --format json 2>/dev/null; } | BT_PROJ="$PROJ" python3 -c "
 import json, os, sys
 want = os.path.normcase(os.path.abspath(os.environ['BT_PROJ']))
 try: inst = json.load(sys.stdin)['data']['instances']
@@ -84,19 +85,33 @@ stop_pid(){
   else kill "$1" 2>/dev/null; fi
 }
 
-J(){ python3 -c "
-import json,sys
-try:
-    d=json.load(sys.stdin)
-    print(d.get('data',{}).get('result',{}).get('result') if d.get('success') else 'ERR: '+(d.get('errors') or [{'message':'?'}])[0]['message'][:300])
-except Exception: print('unreachable')"; }
-ev(){  unity command eval_file "$1" --project-path "$PROJ" --format json 2>/dev/null | J; }
-evs(){ unity command eval      "$1" --project-path "$PROJ" --format json 2>/dev/null | J; }
-# Add a UPM package by git URL: the Pipeline's typed package_add when this Pipeline version has it,
-# otherwise Unity's own PackageManager.Client.Add through eval. Either way the caller polls the outcome.
+# Print a `unity command script eval` result as its value, "ERR: <message>" or "unreachable".
+# CLI 1.3.0+ prints the bare value and reports a failure on stderr with a non-zero exit;
+# older CLIs print an envelope with the value at data.result.result.
+J(){ BT_OUT="$1" BT_ERR="$2" BT_CODE="$3" python3 -c "
+import json, os
+out, err, code = os.environ['BT_OUT'].strip(), os.environ['BT_ERR'].strip(), int(os.environ['BT_CODE'])
+try: d = json.loads(out) if out else None
+except Exception: d = out
+if isinstance(d, dict) and 'success' in d and 'command' in d:
+    r = (d.get('data') or {}).get('result') or {}
+    print(r.get('result') if d['success'] and r.get('success', True) else 'ERR: ' + (d.get('errors') or [{'message': r.get('error', '?')}])[0]['message'][:300])
+elif code == 0: print(d)
+elif code in (7, 12) or not err: print('unreachable')
+else: print('ERR: ' + ' | '.join(l.strip().replace('error: ', '', 1) for l in err.splitlines()[:2])[:300])"; }
+# Run a C# snippet: ev takes a .cs file path, evs inline code.
+run_eval(){
+  local err out code
+  err=$(mktemp); out=$(unity command script eval "$@" --project-path "$PROJ" --format json 2>"$err"); code=$?
+  J "$out" "$(cat "$err")" "$code"; rm -f "$err"
+}
+ev(){  run_eval --file "$1"; }
+evs(){ run_eval "$1"; }
+# Add a UPM package by git URL: the Pipeline's typed `package add` when this Pipeline version has it,
+# otherwise Unity's own PackageManager.Client.Add through script eval. Either way the caller polls the outcome.
 padd(){
-  if unity command --query package_add --detail compact --project-path "$PROJ" 2>/dev/null | grep -q package_add; then
-    unity command package_add --identifier "$1" --confirm true --project-path "$PROJ" --format json >/dev/null 2>&1
+  if unity command --query "package add" --detail compact --project-path "$PROJ" 2>/dev/null | grep -q "package add"; then
+    unity command package add --name "$1" --confirm true --project-path "$PROJ" --format json >/dev/null 2>&1
   else
     evs "UnityEditor.PackageManager.Client.Add(\"$1\"); return \"q\";" >/dev/null
   fi
@@ -197,6 +212,8 @@ if [ "$MODE" = "headless" ]; then
   evs 'UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes(); UnityEditor.AssetDatabase.SaveAssets(); return "saved";' >/dev/null
   # `unity close` quits the Editor gracefully on every platform; the pid kill is the fallback.
   unity close "$PROJ" --force --timeout 30 >/dev/null 2>&1 || stop_pid "$EDPID"
+  # --force discards unsaved work (it implies --discard on CLI 1.4.0). Nothing is unsaved here: the line above
+  # saved every scene and asset, and the scaffold never opens a Prefab Stage.
   sleep 3; rm -f "$PROJ/Temp/UnityLockfile" 2>/dev/null
   say "DONE. Project ready at $PROJ (no Editor running - the Hub can open it)"
 else

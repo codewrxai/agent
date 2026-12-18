@@ -119,12 +119,12 @@ the export still "succeeds", but the following are **silently omitted**:
 
 Meshes, materials, lights, cameras, bakes, animation clips and script components still export.
 
-**Level vs asset container.** Scene-level data is written **only for game levels** (`bt_export_level`):
+**Level vs asset container.** Scene-level data is written **only for game levels** (`bt export_level`):
 - skybox, IBL and ambient;
 - fog, image processing and gravity;
 - the navmesh and **light probes**.
 
-Node-level data is written for **both** levels and asset containers (`bt_export_prefab`): components, physics
+Node-level data is written for **both** levels and asset containers (`bt export_prefab`): components, physics
 bodies, colliders, lightmaps and reflection probes.
 
 ---
@@ -133,20 +133,20 @@ bodies, colliders, lightmaps and reflection probes.
 
 | Requirement | Why | How |
 |---|---|---|
-| URP project, **Linear** colour space | The exporter warns in Gamma; procedural sky and ambient differ | `urp-blank` template is Linear by default; check `get_player_settings` |
-| Scene saved under `Assets/Scenes/<Level>.unity` | Every bake writes into `Assets/Scenes/<Level>/` (lightmaps, `ReflectionProbe-N.exr`, `NavigationMesh.bin`). An unsaved scene has no folder | `create_scene --path Scenes/Level01 --template default` |
+| URP project, **Linear** colour space | The exporter warns in Gamma; procedural sky and ambient differ | `urp-blank` template is Linear by default; check `settings.player get` |
+| Scene saved under `Assets/Scenes/<Level>.unity` | Every bake writes into `Assets/Scenes/<Level>/` (lightmaps, `ReflectionProbe-N.exr`, `NavigationMesh.bin`). An unsaved scene has no folder | `scene create --path Scenes/Level01 --template default` |
 | A **LightingSettings asset** assigned and **saved into the scene** | Export throws `Lightmapping.lightingSettings is null` otherwise | `unity-exporter-cli.md` §8.1 |
 | `Camera.main` (tag `MainCamera`) with **Skybox** clear flags | No skybox or IBL is exported without it | The `default` scene template provides it |
-| An **active** `SceneController` component (toolkit) | Scene options (gravity, input, imaging, lighting, max lights) **and the light-probe network** host — without it the `LightProbeNetwork` lands on the first active exported node | `add_component --type SceneController` |
-| GPU Resident Drawer off; URP renderer on **Forward** (not Forward+) | The drawer is Unity-only batching the export never uses. Left on, a failed registration makes Unity camera captures render only the sky. The toolkit recommends the standard Forward path | `eval 'return RenderPathTools.DisableResidentDrawerReport();'` (dialog-free; the §4B scaffold does it) |
+| An **active** `SceneController` component (toolkit) | Scene options (gravity, input, imaging, lighting, max lights) **and the light-probe network** host — without it the `LightProbeNetwork` lands on the first active exported node | `component add --type SceneController` |
+| GPU Resident Drawer off; URP renderer on **Forward** (not Forward+) | The drawer is Unity-only batching the export never uses. Left on, a failed registration makes Unity camera captures render only the sky. The toolkit recommends the standard Forward path | `script eval 'return RenderPathTools.DisableResidentDrawerReport();'` (dialog-free; the §4B scaffold does it) |
 
 Create it in one go:
 
 ```bash
-unity command create_scene --path Scenes/Level01 --template default --project-path "$PROJ"   # Main Camera + Directional Light
-unity command add_component --target "/Main Camera" --type SceneController --project-path "$PROJ"
-unity command save_scene --project-path "$PROJ"
-# then assign LightingSettings — unity-exporter-cli.md §8.1 (run_script: TryGetLightingSettings -> CreateAsset -> MarkSceneDirty -> SaveOpenScenes)
+unity command scene create --path Scenes/Level01 --template default --project-path "$PROJ"   # Main Camera + Directional Light
+unity command component add --target "/Main Camera" --type SceneController --project-path "$PROJ"
+unity command scene save --project-path "$PROJ"
+# then assign LightingSettings — unity-exporter-cli.md §8.1 (script run: TryGetLightingSettings -> CreateAsset -> MarkSceneDirty -> SaveOpenScenes)
 ```
 
 ---
@@ -198,18 +198,18 @@ No material or texture feature is licence-gated.
 **Author it:**
 
 ```bash
-unity command list_shaders --project-path "$PROJ" --result-only | grep -i "Universal Render Pipeline"   # pick a real name
-unity command create_asset --path Materials/Stone.mat --type UnityEngine.Material \
+unity command material list_shaders --project-path "$PROJ" --result-only | grep -i "Universal Render Pipeline"   # pick a real name
+unity command asset create --path Materials/Stone.mat --type UnityEngine.Material \
   --shader "Universal Render Pipeline/Lit" --project-path "$PROJ"
-unity command get_shader_properties --shader "Universal Render Pipeline/Lit" --project-path "$PROJ"       # valid property names
-unity command set_material_properties --material Materials/Stone.mat --project-path "$PROJ" \
+unity command material get_shader_properties --shader "Universal Render Pipeline/Lit" --project-path "$PROJ"       # valid property names
+unity command material set_properties --material Materials/Stone.mat --project-path "$PROJ" \
   --properties '{"_BaseColor":[0.55,0.52,0.48,1],"_Smoothness":0.35,"_Metallic":0,"_BaseMap":{"path":"Textures/stone_albedo.png"},"_BumpMap":{"path":"Textures/stone_normal.png"}}' \
   --enableKeywords '["_NORMALMAP"]' --dry_run true      # check applied[] / unknown[] first, then drop --dry_run
-unity command set_component_properties --target /Ground --type MeshRenderer \
+unity command component set_properties --target /Ground --type MeshRenderer \
   --properties '{"m_Materials":[{"path":"Materials/Stone.mat"}]}' --project-path "$PROJ"
 ```
 
-`create_asset` with a Material and no `--shader` defaults to `Universal Render Pipeline/Lit` in an SRP project.
+`asset create` with a Material and no `--shader` defaults to `Universal Render Pipeline/Lit` in an SRP project.
 Property names include the leading underscore (`_BaseColor`, `_BaseMap`, `_EmissionColor`).
 
 **How properties map** (URP Lit):
@@ -246,14 +246,14 @@ exports at its imported size (§10).
 - **Wrap modes:** Clamp → clamp, everything else → repeat. **Mirror is not carried.**
 
 **Traps:**
-- **A normal map must be imported as a normal map** (`set_import_settings --asset Textures/stone_normal.png --settings '{"textureType":"NormalMap"}'`), and the `_NORMALMAP` keyword enabled.
+- **A normal map must be imported as a normal map** (`asset set_import_settings --asset Textures/stone_normal.png --settings '{"textureType":"NormalMap"}'`), and the `_NORMALMAP` keyword enabled.
 - **Emission needs both** `_EmissionColor` non-black **and** the `_EMISSION` keyword.
 - **Complex Lit clear coat:** with `_ClearCoatMask` > 0, Babylon turns on clear coat **even with `_CLEARCOAT`
   off**. Keep the mask at 0 unless you want clear coat.
 - **Vertex colours** export only with `MeshDetails.useVertexColors`, a shader name containing "Vertex" and
   "Color", or a Shader Graph that reads vertex colour.
 - **Read back every shader name after a conversion.** Unity's Built-in→URP converter can silently assign the
-  wrong shader (e.g. a 2D mesh shader to a 3D Standard material). `get_material_properties` shows the shader.
+  wrong shader (e.g. a 2D mesh shader to a 3D Standard material). `material get_properties` shows the shader.
 - `Shader.Find` returning null is an error, not a fallback. Use `GraphicsSettings.currentRenderPipeline.defaultMaterial` for "the pipeline's default lit material".
 
 ---
@@ -291,11 +291,11 @@ runtime, shadows are created only at render quality High or Medium. A material t
 **Author it:**
 
 ```bash
-unity command find_gameobjects --type Light --project-path "$PROJ"
-unity command set_component_properties --target "/Directional Light" --type Light --project-path "$PROJ" \
+unity command gameobject find --type Light --project-path "$PROJ"
+unity command component set_properties --target "/Directional Light" --type Light --project-path "$PROJ" \
   --properties '{"m_Intensity":1.2,"m_Color":[1,0.96,0.9,1],"m_Lightmapping":1,"m_Shadows.m_Type":2}'
 #   m_Lightmapping: 4 Realtime, 1 Mixed, 2 Baked       m_Shadows.m_Type: 0 none, 1 hard, 2 soft
-unity command get_component_properties --target "/Directional Light" --type Light --project-path "$PROJ"   # confirm
+unity command component get_properties --target "/Directional Light" --type Light --project-path "$PROJ"   # confirm
 ```
 
 Set `RenderSettings.sun` to the main directional light (it drives `sunposition` / `sunrotation`); a sun lower
@@ -346,18 +346,18 @@ than `MinSunlightDistance` (50) is raised to that height.
 **Author it:**
 
 ```bash
-unity command get_lighting_settings --project-path "$PROJ"
-unity command set_lighting_settings --project-path "$PROJ" --dry_run true \
+unity command lighting get_settings --project-path "$PROJ"
+unity command lighting set_settings --project-path "$PROJ" --dry-run true \
   --settings '{"bakedGI":true,"realtimeGI":false,"lightmapper":"ProgressiveGPU","bounces":2,"lightmapResolution":20,"directionalMode":"CombinedDirectional","maxLightmapSize":2048}'
 # review applied[] / unknown[], then run again without --dry_run
-unity command bake_lighting --project-path "$PROJ"
+unity command lighting bake --project-path "$PROJ"
 WAIT="https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs"   # waits without a shell sleep
-node "$WAIT" cmd "unity command lighting_bake_status --project-path \"$PROJ\" --result-only 2>/dev/null" \
+node "$WAIT" cmd "unity command lighting bake_status --project-path \"$PROJ\" --result-only 2>/dev/null" \
   --match completed --fail failed --running 'baking|running|in_progress' --stopped idle --interval 5 --timeout 900 || exit 1
-unity command save_scene --project-path "$PROJ"
+unity command scene save --project-path "$PROJ"
 ```
 
-Mark static geometry **Contribute GI** (static flags) so it receives lightmaps — from `run_script`:
+Mark static geometry **Contribute GI** (static flags) so it receives lightmaps — from `script run`:
 `UnityEditor.GameObjectUtility.SetStaticEditorFlags(go, UnityEditor.StaticEditorFlags.ContributeGI | UnityEditor.StaticEditorFlags.BatchingStatic)`.
 Meshes need lightmap UVs (`generateSecondaryUV` on the model importer, or authored UV2). A mesh without UV2
 falls back to UV0.
@@ -402,7 +402,7 @@ setting loses range and is warned.
   non-lightmapped renderer is probe-lit under APV.
 
 **Required, or the network never loads:**
-- baked probes (`bake_lighting`);
+- baked probes (`lighting bake`);
 - a host for the `TOOLKIT.LightProbeNetwork` component: the **active `SceneController`**, or — in a scene without
   one — the first active exported node;
 - a **level** export — light probes never ship in asset containers.
@@ -417,8 +417,8 @@ A renderer is probe-lit only if it is a Mesh or SkinnedMeshRenderer, **not** lig
 (or Proxy) usage.
 
 **Author it:** place a `LightProbeGroup` that covers everywhere dynamic objects move
-(`add_component --type LightProbeGroup`), then set its positions via `set_serialized_field` on
-`m_SourcePositions.Array.data[i]` or from `run_script`. Run `bake_lighting` — the probes bake with the lightmaps.
+(`component add --type LightProbeGroup`), then set its positions via `component set_field` on
+`m_SourcePositions.Array.data[i]` or from `script run`. Run `lighting bake` — the probes bake with the lightmaps.
 
 **See the probes.** Exporter setting **Show Debug Probes** (Collision System panel; `CanvasToolsInfo.Instance.ShowDebugProbes`,
 default off) draws a small yellow sphere at every probe position — one thin-instanced mesh, so thousands of APV probes
@@ -456,14 +456,14 @@ cost one draw. It is exported as the `showdebug` property of the `TOOLKIT.LightP
 **Author it:**
 
 ```bash
-unity command create_gameobject --name "Probe_Hall" --project-path "$PROJ"
-unity command add_component --target /Probe_Hall --type ReflectionProbe --project-path "$PROJ"
-unity command set_transform --target /Probe_Hall --position '[0,2,0]' --project-path "$PROJ"
-unity command set_component_properties --target /Probe_Hall --type ReflectionProbe --project-path "$PROJ" \
+unity command gameobject create --name "Probe_Hall" --project-path "$PROJ"
+unity command component add --target /Probe_Hall --type ReflectionProbe --project-path "$PROJ"
+unity command gameobject set_transform --target /Probe_Hall --position '[0,2,0]' --project-path "$PROJ"
+unity command component set_properties --target /Probe_Hall --type ReflectionProbe --project-path "$PROJ" \
   --properties '{"m_Mode":0,"m_BoxProjection":true,"m_BoxSize":[20,6,20],"m_Resolution":256}'
 #   m_Mode: 0 Baked, 1 Realtime, 2 Custom — Baked / Custom by default; Realtime (+ m_RefreshMode 0 On Awake, 1 Every Frame,
 #   2 Via Scripting; m_TimeSlicingMode 0 All Faces, 1 Individual Faces, 2 None) only where reflections must move
-unity command bake_lighting --project-path "$PROJ"     # baked probes bake with the lightmaps
+unity command lighting bake --project-path "$PROJ"     # baked probes bake with the lightmaps
 ```
 
 **Traps:**
@@ -475,7 +475,7 @@ unity command bake_lighting --project-path "$PROJ"     # baked probes bake with 
   surfaces out of the probe's box.
 - Under URP, turn probe blending **off** in the URP pipeline asset. Box projection is also switched on there.
 - The component's public properties for those flags are read-only in some versions. Set them through the
-  serialized fields (`set_serialized_field` / `SerializedObject`), not the C# property.
+  serialized fields (`component set_field` / `SerializedObject`), not the C# property.
 - Toolkit PBR materials turn off Babylon's `brdf.mixIblRadianceWithIrradiance` to match Unity's mip-only probe
   reflections. A plain `BABYLON.PBRMaterial` you create in a script still mixes, so rough surfaces reflect sky
   colour inside a probe zone — call `TOOLKIT.CustomShaderMaterial.ApplyUnityReflectionModel(mat)` on it.
@@ -520,19 +520,19 @@ the camera check.
 **Author it:**
 
 ```bash
-unity command create_asset --path Materials/Sky.mat --type UnityEngine.Material --shader "Skybox/Cubemap" --project-path "$PROJ"
-unity command set_material_properties --material Materials/Sky.mat --project-path "$PROJ" \
+unity command asset create --path Materials/Sky.mat --type UnityEngine.Material --shader "Skybox/Cubemap" --project-path "$PROJ"
+unity command material set_properties --material Materials/Sky.mat --project-path "$PROJ" \
   --properties '{"_Tex":{"path":"Textures/sky_cubemap.hdr"},"_Exposure":1.0,"_Rotation":0}'
-unity command eval 'UnityEngine.RenderSettings.skybox = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Material>("Assets/Materials/Sky.mat");
+unity command script eval 'UnityEngine.RenderSettings.skybox = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Material>("Assets/Materials/Sky.mat");
 UnityEngine.RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
 UnityEngine.RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Skybox;
 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene());
 return "ok";' --project-path "$PROJ"
-unity command bake_lighting --project-path "$PROJ"     # REQUIRED: produces ReflectionProbe-0.exr, the IBL source
-unity command save_scene --project-path "$PROJ"
+unity command lighting bake --project-path "$PROJ"     # REQUIRED: produces ReflectionProbe-0.exr, the IBL source
+unity command scene save --project-path "$PROJ"
 ```
 
-Import an HDR panorama as a cubemap first: `set_import_settings --asset Textures/sky.hdr --settings '{"textureShape":2}'`
+Import an HDR panorama as a cubemap first: `asset set_import_settings --asset Textures/sky.hdr --settings '{"textureShape":2}'`
 (`2` = Cube).
 
 **Trap:** `SKYBOX: You must generate the scene lighting` in the log means the IBL source `.exr` does not exist.
@@ -594,7 +594,7 @@ Graphs follow the same fog. Volumetric fog has no shadowed shafts; Local Volumet
 Compare fog at a browser checkpoint (§21).
 
 ```bash
-unity command eval 'UnityEngine.RenderSettings.fog = true;
+unity command script eval 'UnityEngine.RenderSettings.fog = true;
 UnityEngine.RenderSettings.fogMode = UnityEngine.FogMode.ExponentialSquared;
 UnityEngine.RenderSettings.fogDensity = 0.02f;
 UnityEngine.RenderSettings.fogColor = new UnityEngine.Color(0.55f, 0.62f, 0.72f);
@@ -677,7 +677,7 @@ return "ok";' --project-path "$PROJ"
 **The five pre-flight checks (URP)** — an effect that "does nothing" in Unity will do nothing in the export either
 (Built-in and HDRP: see the per-pipeline table below):
 
-1. The project's render pipeline asset exists (`get_graphics_settings`, quality levels).
+1. The project's render pipeline asset exists (`settings.graphics get`, quality levels).
 2. **HDR** is allowed on the **camera** (the browser follows the camera's flag; the URP asset's HDR only affects
    Unity's preview).
 3. **Post Processing** is ticked on the camera (`UniversalAdditionalCameraData.renderPostProcessing` — off by
@@ -689,7 +689,7 @@ return "ok";' --project-path "$PROJ"
 **Author it** (one builder — the profile must be a persistent asset):
 
 ```csharp
-// AgentScripts/Post.cs  —  unity command run_script --file AgentScripts/Post.cs --entry Post.Cinematic
+// AgentScripts/Post.cs  —  unity command script run --file AgentScripts/Post.cs --entry Post.Cinematic
 using UnityEngine;
 using UnityEditor;
 using UnityEngine.Rendering;
@@ -795,7 +795,7 @@ binary buffer, and splat/control images are written beside it.
   Shader Graph's generated `MY.*` class when the prototype uses a graph.
 - **`TerrainExportMode`:** 0 = heightfield (default, use it), 1 = legacy segmented mesh.
 
-**Author it:** create everything from `run_script`:
+**Author it:** create everything from `script run`:
 1. Create the `TerrainData` asset: `new TerrainData { heightmapResolution = 513, size = new Vector3(500, 60, 500) }`,
    then `AssetDatabase.CreateAsset`.
 2. Create the `Terrain` GameObject with `Terrain.CreateTerrainGameObject(data)`.
@@ -879,13 +879,13 @@ collide with everything.
 **Author it:**
 
 ```bash
-unity command batch --project-path "$PROJ" --operations '[
-  {"id":"crate","command":"create_gameobject","params":{"name":"Crate","primitive":"cube"}},
-  {"command":"set_transform","params":{"target":"$crate.instanceId","position":[0,4,0]}},
-  {"id":"rb","command":"add_component","params":{"target":"$crate.instanceId","type":"Rigidbody"}},
-  {"command":"set_component_properties","params":{"target":"$rb.instanceId","properties":{"m_Mass":25,"m_LinearDamping":0.1}}}
+unity command job batch --project-path "$PROJ" --operations '[
+  {"id":"crate","command":"gameobject create","params":{"name":"Crate","primitive":"cube"}},
+  {"command":"gameobject set_transform","params":{"target":"$crate.instanceId","position":[0,4,0]}},
+  {"id":"rb","command":"component add","params":{"target":"$crate.instanceId","type":"Rigidbody"}},
+  {"command":"component set_properties","params":{"target":"$rb.instanceId","properties":{"m_Mass":25,"m_LinearDamping":0.1}}}
 ]'
-unity command save_scene --project-path "$PROJ"
+unity command scene save --project-path "$PROJ"
 ```
 
 Unity 6 renamed the Rigidbody API: `linearVelocity` / `linearDamping` / `angularDamping` (serialized
@@ -936,19 +936,19 @@ versions, the trigger flag of a mesh collider's collision child was inverted.
   agent heading for it re-plans. `AddNavigationLink` / `RemoveNavigationLink` apply on the next runtime bake.
 - **Optional height mesh.** With `_buildHeightMesh` on, a height mesh also exports as a pickable surface.
 
-Unity's own navmesh (`bake_navmesh`, the AI Navigation `NavMeshSurface`) is a separate Unity-side system. It is
+Unity's own navmesh (`navmesh bake`, the AI Navigation `NavMeshSurface`) is a separate Unity-side system. It is
 useful for trying agents inside Unity, but the export carries the **Recast** bake, so always bake that one.
 
 **Author it:**
 
 ```bash
-unity command save_scene --project-path "$PROJ"            # the bake needs a saved scene
+unity command scene save --project-path "$PROJ"            # the bake needs a saved scene
 # The bake writes into Assets/Scenes/<Level>/ but does NOT create it — a lighting bake does; otherwise create it:
-unity command eval 'if (!UnityEditor.AssetDatabase.IsValidFolder("Assets/Scenes/Level01")) UnityEditor.AssetDatabase.CreateFolder("Assets/Scenes","Level01"); return "ok";' --project-path "$PROJ"
-unity command create_gameobject --name NavMesh --project-path "$PROJ"
-unity command add_component --target /NavMesh --type UniRecast.Core.UniRcNavMeshSurface --project-path "$PROJ"
-unity command get_serialized_fields --target /NavMesh --component UniRcNavMeshSurface --project-path "$PROJ"   # _agentRadius, _agentHeight, _agentMaxSlope, _cellSize, _collectObjects, _includeLayers, …
-unity command set_serialized_field --target /NavMesh --component UniRcNavMeshSurface --field _agentRadius --value 0.4 --project-path "$PROJ"
+unity command script eval 'if (!UnityEditor.AssetDatabase.IsValidFolder("Assets/Scenes/Level01")) UnityEditor.AssetDatabase.CreateFolder("Assets/Scenes","Level01"); return "ok";' --project-path "$PROJ"
+unity command gameobject create --name NavMesh --project-path "$PROJ"
+unity command component add --target /NavMesh --type UniRecast.Core.UniRcNavMeshSurface --project-path "$PROJ"
+unity command component get_fields --target /NavMesh --component UniRcNavMeshSurface --project-path "$PROJ"   # _agentRadius, _agentHeight, _agentMaxSlope, _cellSize, _collectObjects, _includeLayers, …
+unity command component set_field --target /NavMesh --component UniRcNavMeshSurface --field _agentRadius --value 0.4 --project-path "$PROJ"
 mkdir -p "$PROJ/AgentScripts" && cat > "$PROJ/AgentScripts/Nav.cs" <<'CS'
 using System;                 // UnityTools lives in the System namespace
 using UnityEngine;
@@ -966,9 +966,9 @@ public static class Nav
     }
 }
 CS
-# A bake takes seconds to minutes — run_script with a long timeout, NOT eval (eval's main-thread call times out after ~5 s)
-unity command run_script --file AgentScripts/Nav.cs --entry Nav.Bake --timeout_ms 300000 --timeout 300 --project-path "$PROJ" --format json
-unity command save_scene --project-path "$PROJ"
+# A bake takes seconds to minutes — script run with a long --timeout (seconds), NOT script eval
+unity command script run --file AgentScripts/Nav.cs --entry Nav.Bake --timeout 300 --project-path "$PROJ" --format json
+unity command scene save --project-path "$PROJ"
 ```
 
 *Verified: an 8-crate level baked in ~12 s to a 1.4 MB `NavigationMesh.bin`.*
@@ -987,8 +987,8 @@ unity command save_scene --project-path "$PROJ"
 - In render-mesh mode it collects **every** MeshFilter, dynamic props included, and terrain is always included.
 - Restrict the bake with `_includeLayers`, or with `_useTagFilter` and the `Navigation` tag.
 
-**Agents.** Add a `NavMeshAgent` (`add_component --type UnityEngine.AI.NavMeshAgent`) and tune it with
-`set_component_properties`. Don't put a Rigidbody on the same object.
+**Agents.** Add a `NavMeshAgent` (`component add --type UnityEngine.AI.NavMeshAgent`) and tune it with
+`component set_properties`. Don't put a Rigidbody on the same object.
 
 **Not carried → substitute:**
 
@@ -1031,20 +1031,20 @@ before exporting.
 **Author it** — controllers from the typed commands:
 
 ```bash
-unity command create_animator_controller --path Animation/Hero.controller --project-path "$PROJ"
-unity command add_animator_parameter --controller Animation/Hero.controller --name Speed --type Float --project-path "$PROJ"
-unity command add_animator_state --controller Animation/Hero.controller --name Idle --motion Animation/Idle.anim --isDefault true --project-path "$PROJ"
-unity command add_animator_state --controller Animation/Hero.controller --name Run  --motion Animation/Run.anim  --project-path "$PROJ"
-unity command add_animator_transition --controller Animation/Hero.controller --fromState Idle --toState Run \
+unity command animation.animator create_controller --path Animation/Hero.controller --project-path "$PROJ"
+unity command animation.animator add_parameter --controller Animation/Hero.controller --name Speed --type Float --project-path "$PROJ"
+unity command animation.animator add_state --controller Animation/Hero.controller --name Idle --motion Animation/Idle.anim --isDefault true --project-path "$PROJ"
+unity command animation.animator add_state --controller Animation/Hero.controller --name Run  --motion Animation/Run.anim  --project-path "$PROJ"
+unity command animation.animator add_transition --controller Animation/Hero.controller --fromState Idle --toState Run \
   --conditions '[{"parameter":"Speed","mode":"Greater","threshold":0.1}]' --duration 0.15 --project-path "$PROJ"
-unity command get_animator_controller --controller Animation/Hero.controller --project-path "$PROJ"   # verify the graph
-unity command add_component --target /Hero --type Animator --project-path "$PROJ"
-unity command set_component_properties --target /Hero --type Animator \
+unity command animation.animator get_controller --controller Animation/Hero.controller --project-path "$PROJ"   # verify the graph
+unity command component add --target /Hero --type Animator --project-path "$PROJ"
+unity command component set_properties --target /Hero --type Animator \
   --properties '{"m_Controller":{"path":"Animation/Hero.controller"}}' --project-path "$PROJ"
 ```
 
-Simple procedural clips (doors, platforms, spinning pickups): `create_animation_clip --loop true`, then
-`set_animation_curve --type Transform --property m_LocalPosition.y --keys '[{"time":0,"value":0},{"time":1,"value":2}]'`.
+Simple procedural clips (doors, platforms, spinning pickups): `animation.clip create --loop true`, then
+`animation.clip set_curve --type Transform --property m_LocalPosition.y --keys '[{"time":0,"value":0},{"time":1,"value":2}]'`.
 Omitted tangents are **flat**, not Unity's Auto tangents. Exact parameter names for every command:
 `unity command --tag animation --detail full`.
 
@@ -1054,7 +1054,7 @@ each controller in a public `RuntimeAnimatorController` field of a script compon
 then travels with the character and the script assigns it (`03-Animator.md` §10).
 
 **Author it — root-motion character:** tick Apply Root Motion on the Animator
-(`set_component_properties --type Animator --properties '{"m_ApplyRootMotion":true}'`), set each clip's Bake Into
+(`component set_properties --type Animator --properties '{"m_ApplyRootMotion":true}'`), set each clip's Bake Into
 Pose / Based Upon in its import settings as in Unity, and give the character a Unity CharacterController (exported as
 `TOOLKIT.CharacterController`, which collides) or a Rigidbody; a plain transform moves without collisions.
 
@@ -1094,7 +1094,7 @@ Pose / Based Upon in its import settings as in Unity, and give the character a U
   other layers, avatar masks and IK are skeleton-only (export summary line). Mirror, root motion and events work.
   At most 32 clips per character.
 
-For one animated transform in its own `.glb`: `bt_export_animation --path <HierarchyPath>`. It writes no
+For one animated transform in its own `.glb`: `bt export_animation --path <HierarchyPath>`. It writes no
 metadata, so that file has no `Animator`. It also bakes **no keyframes** for a rig in VAT mode.
 
 ---
@@ -1134,11 +1134,11 @@ A Unity **prefab** (`.prefab`) is an authoring asset. At runtime the toolkit has
 own, both instantiated from TypeScript.
 
 ```bash
-unity command create_prefab --source /Crate --path Prefabs/Crate.prefab --project-path "$PROJ"        # scene object -> prefab asset
-unity command instantiate_prefab --prefab Prefabs/Crate.prefab --name Crate_02 --project-path "$PROJ"
-unity command create_prefab_variant --base Prefabs/Crate.prefab --path Prefabs/Crate_Red.prefab --project-path "$PROJ"
-unity command apply_prefab_overrides --instance /Crate_02 --project-path "$PROJ"
-unity command save_prefab_contents --prefab Prefabs/Crate.prefab --rename_child Lid --new_name Top --project-path "$PROJ"
+unity command prefab create --source /Crate --path Prefabs/Crate.prefab --project-path "$PROJ"        # scene object -> prefab asset
+unity command prefab instantiate --prefab Prefabs/Crate.prefab --name Crate_02 --project-path "$PROJ"
+unity command prefab create_variant --base Prefabs/Crate.prefab --path Prefabs/Crate_Red.prefab --project-path "$PROJ"
+unity command prefab apply_overrides --instance /Crate_02 --project-path "$PROJ"
+unity command prefab save_contents --prefab Prefabs/Crate.prefab --rename-child Lid --new-name Top --project-path "$PROJ"
 ```
 
 (Confirm each command's exact parameter names with `unity command --tag prefabs --detail full`.)
@@ -1146,7 +1146,7 @@ unity command save_prefab_contents --prefab Prefabs/Crate.prefab --rename_child 
 | Mechanism | How to author | At runtime |
 |---|---|---|
 | **In-level prefab** | Put the master object on **layer 31 "Babylon Prefab"** in the level | Exported with `prefab: true`, **disabled, with its scripts not run**. Clone it with `SceneManager.InstantiatePrefabFromScene(scene, "Name", …)`, which starts the clone's scripts |
-| **Asset container** | Stage the objects **in the open scene** under one parent (e.g. `Props/`), then `bt_export_prefab --paths "Props/Crate,Props/Barrel" --folder "$PROJ/Export/containers"` | `SceneManager.LoadAssetContainerAsync` (cached), then `InstantiatePrefabFromContainer` / `CloneAssetContainerItem` |
+| **Asset container** | Stage the objects **in the open scene** under one parent (e.g. `Props/`), then `bt export_prefab --paths "Props/Crate,Props/Barrel" --folder "$PROJ/Export/containers"` | `SceneManager.LoadAssetContainerAsync` (cached), then `InstantiatePrefabFromContainer` / `CloneAssetContainerItem` |
 
 Asset containers keep animations, skins, morphs, components, colliders, node-level physics, lightmaps and
 reflection probes. They carry **no scene-level data**: skybox, fog, ambient, light probes, image processing,
@@ -1163,11 +1163,11 @@ enabled.
 ## 16. Importing assets and import settings
 
 ```bash
-unity command import_asset --source /abs/path/rock.fbx --path Models/Rock.fbx --project-path "$PROJ"
-unity command get_import_settings --asset Models/Rock.fbx --project-path "$PROJ"
-unity command set_import_settings --asset Models/Rock.fbx --settings '{"generateSecondaryUV":true,"importCameras":false,"importLights":false}' --project-path "$PROJ"
-unity command set_import_settings --asset Textures/rock_n.png --settings '{"textureType":"NormalMap"}' --project-path "$PROJ"
-unity command set_import_settings --asset Textures/ui_icon.png --settings '{"maxTextureSize":512}' --project-path "$PROJ"
+unity command asset import --source /abs/path/rock.fbx --path Models/Rock.fbx --project-path "$PROJ"
+unity command asset get_import_settings --asset Models/Rock.fbx --project-path "$PROJ"
+unity command asset set_import_settings --asset Models/Rock.fbx --settings '{"generateSecondaryUV":true,"importCameras":false,"importLights":false}' --project-path "$PROJ"
+unity command asset set_import_settings --asset Textures/rock_n.png --settings '{"textureType":"NormalMap"}' --project-path "$PROJ"
+unity command asset set_import_settings --asset Textures/ui_icon.png --settings '{"maxTextureSize":512}' --project-path "$PROJ"
 ```
 
 | Asset | Settings that matter for the export |
@@ -1291,7 +1291,7 @@ Writing and attaching the C#/TypeScript pair: `unity-exporter-cli.md` §8.2. Run
 | Layer 31 "Babylon Prefab" | In-level prefab master — disabled until cloned (§15) |
 | Inactive GameObjects | **Skipped** — keep objects active and disable them from a script at runtime |
 
-The toolkit creates its reserved layers (20–31) during bootstrap. Use `set_tags_layers` to add your own user
+The toolkit creates its reserved layers (20–31) during bootstrap. Use `settings.tags_layers set` to add your own user
 layers in 8–19.
 
 ---
@@ -1338,12 +1338,12 @@ checks, though.** The browser result is what ships.
 
 ```bash
 # Unity side — any Editor with the GPU Resident Drawer off (see the note below); absolute paths keep captures out of Assets/
-unity command screenshot --view game  --output "$PWD/qa/level01_game.png"  --width 1920 --height 1080 --project-path "$PROJ"
-unity command console --level warn --tail 50 --project-path "$PROJ"     # exporter/bake warnings
+unity command capture game_view --output-path "$PWD/qa/level01_game.png"  --width 1920 --height 1080 --project-path "$PROJ"
+unity command console get --level warn --tail 50 --project-path "$PROJ"     # exporter/bake warnings
 
 # Browser side — the milestone check
-unity command bt_export_level --scene Assets/Scenes/Level01.unity --geometryOnly false --project-path "$PROJ" --timeout 900
-unity command bt_devserver_start --project-path "$PROJ"
+unity command bt export_level --scene Assets/Scenes/Level01.unity --geometryOnly false --project-path "$PROJ" --timeout 900
+unity command bt devserver_start --project-path "$PROJ"
 # load http://localhost:<port>/index.html?scene=Level01.gltf in a real browser, screenshot the same camera, read the console
 ```
 
@@ -1360,16 +1360,16 @@ unity command bt_devserver_start --project-path "$PROJ"
 For a long target-image loop, hand off to the `bt-gauntlet` skill.
 
 > **Unity-side captures work in a `-batchmode` Editor once the GPU Resident Drawer is off.** With it on, camera
-> renders showed **only the skybox** — no scene geometry, with `screenshot`, `capture_game_view` and a manual
+> renders showed **only the skybox** — no scene geometry, with `capture game_view` and a manual
 > `Camera.Render` alike. The Editor log showed `QueryRendererInstancesJob` exceptions: a failed drawer
 > registration takes the renderers off the normal draw path, and they stay invisible until the scene reloads.
-> Turn it off with `unity command eval 'return RenderPathTools.DisableResidentDrawerReport();'` (toolkit 9.25+,
+> Turn it off with `unity command script eval 'return RenderPathTools.DisableResidentDrawerReport();'` (toolkit 9.25+,
 > dialog-free; it also reloads the open scenes). The `unity-exporter-cli.md` §4B bootstrap does this. *Verified: Unity 6000.5.10f1,
-> Metal, URP — a batch-mode `capture_game_view` then rendered the full lit scene.* Always also judge the
+> Metal, URP — a batch-mode `capture game_view` then rendered the full lit scene.* Always also judge the
 > **exported** level in the browser at milestones — that is the result that ships.
 
-For multi-angle Unity shots, move the Scene View camera from `run_script`
-(`SceneView.lastActiveSceneView.LookAt(pivot, rotation, size)`), then `capture_scene_view`.
+For multi-angle Unity shots, move the Scene View camera from `script run`
+(`SceneView.lastActiveSceneView.LookAt(pivot, rotation, size)`), then `capture scene_view`.
 
 ---
 
@@ -1412,8 +1412,8 @@ few lines in a script component:
 The goal is that a finished Unity scene exports as it is: materials, terrain, lighting, probes, volumes,
 animation, particles and physics all carry across. Bring one in like this:
 
-1. **Import it.** Use `unity assets import <pkg.unitypackage>` with no Editor running, or `package_add` for a UPM
-   package. Open the scene with `open_scene`.
+1. **Import it.** Use `unity assets import <pkg.unitypackage>` with no Editor running, or `package add` for a UPM
+   package. Open the scene with `scene open`.
 2. **Confirm it runs on the project's pipeline.** URP content in a URP project is the easy case. Built-in
    content needs Unity's material upgrade to URP first (the `migrate-birp-to-urp` skill). Read back the shader
    names afterwards (§2).
@@ -1422,23 +1422,23 @@ animation, particles and physics all carry across. Bring one in like this:
    - `Camera.main` with Skybox clear flags;
    - an active `SceneController`.
    Keep the scene's own lights, sky, volumes and materials.
-4. **Bake.** Asset Store scenes often ship without lighting data, or with a stale bake. Run `bake_lighting` to
+4. **Bake.** Asset Store scenes often ship without lighting data, or with a stale bake. Run `lighting bake` to
    produce the lightmaps, probes, reflection probes and IBL. Add and bake a `UniRcNavMeshSurface` if the level
    needs navigation (§12).
-5. **Export the level** (`bt_export_level --geometryOnly false`) and do a **milestone browser check** (§21) from
+5. **Export the level** (`bt export_level --geometryOnly false`) and do a **milestone browser check** (§21) from
    the scene's own camera.
 6. **Only if a difference shows**, find the feature's row in §0 and apply the listed authoring change or
    substitute. If no row explains it, record it as a toolkit parity gap, with the feature, both captures and
    the scene, and leave the scene's look alone.
 7. **Gaia worlds.** Bring a Gaia world through as any ready-made scene, with steps 1–6. Keep Gaia's sky features
    (Physically Based Sky, Volumetric Clouds) on a URP renderer of their own and point the camera at it. Export
-   with `bt_export_level`, then read `metadata.exportreport` (also printed in the browser console) for what is
+   with `bt export_level`, then read `metadata.exportreport` (also printed in the browser console) for what is
    not carried. Limits:
    - static time of day: the scene exports at its authored lighting preset;
    - no planar water mirror, because URP water graphs do not read one;
    - no caustics, no cloud shadows;
    - one world in one level, with no runtime streaming. Every loaded scene exports, active scene first, so tiles kept
-     in scenes of their own export together when they are open: `bt_export_level --scene <main> --additive
+     in scenes of their own export together when they are open: `bt export_level --scene <main> --additive
      <tile scene>,<tile scene>`. A tile moved out of the baked scene loses its lightmap in Unity too, so bake the
      scenes that hold tiles.
 

@@ -912,7 +912,7 @@ The sub-documents `unity-exporter-cli.md`, `unity-editor-commands.md`, `unity-au
 
 | Unity skill | How it serves a Babylon Toolkit export |
 |---|---|
-| `unity-cli`, `unity-package-management`, `new-unity-project` | ✅ Editor/CLI mechanics — but scaffold Babylon projects with `unity-exporter-cli.md` §4B, and install packages with `package_add` |
+| `unity-cli`, `unity-package-management`, `new-unity-project` | ✅ Editor/CLI mechanics — but scaffold Babylon projects with `unity-exporter-cli.md` §4B, and install packages with `package add` |
 | `urp-postprocessing` | ✅ Volumes carry to BabylonJS (the whole colour grade is baked to a LUT) — `unity-authoring-recipes.md` §9 |
 | `migrate-birp-to-urp` | ✅ Materials, reflection probes, lighting bakes — and the first step for a Built-in Asset Store scene (`unity-authoring-recipes.md` §23) |
 | `validate-urp-render-graph-renderer-feature` | ⚠️ Only the Full Screen Pass (Shader Graph material) and Decal renderer features export; other features need a Babylon post-process in a script component (§22) |

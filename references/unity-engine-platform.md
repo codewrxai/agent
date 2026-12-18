@@ -95,8 +95,8 @@ The package is public: **https://github.com/codewrxai/UnityToolkit**, folder `Un
 itself). When a user asks for the bridge, the companion package or "connect my Unity game to the web app", **the agent
 installs it end to end** — package, page template, settings, scene list — and reports what it did. Never hand the user
 a list of steps for the editor. Every step runs from the terminal (`unity-cli-reference.md`). In the App Builder the
-same steps go through the bridge tools: `unity_command` `package_add` with the git URL of step 2 as `identifier`, the
-**Install WebGL Template** menu item of step 3 with `unity_command` `menu`, and the settings file of step 4 written by a
+same steps go through the bridge tools: `unity_command` `package add` with the git URL of step 2 as `name`, the
+**Install WebGL Template** menu item of step 3 with `unity_command` `editor invoke_menu`, and the settings file of step 4 written by a
 `unity_run_script`.
 
 1. **Check the project.** `<Project>/ProjectSettings/ProjectVersion.txt` must say `m_EditorVersion: 6000.` or newer, and

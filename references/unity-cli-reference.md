@@ -13,7 +13,7 @@ call — see `unity-editor-commands.md`.
 | Read together with | For |
 |---|---|
 | `unity-exporter-cli.md` | The Babylon Toolkit workflow: the three packages, the one-shot scaffold, licence, glTF export, dev server |
-| `unity-editor-commands.md` | Every command a live Editor exposes, and `run_script` / `eval` / `batch` / `wait_for` |
+| `unity-editor-commands.md` | Every command a live Editor exposes, and `script run` / `script eval` / `job batch` / `job wait` |
 | `unity-authoring-recipes.md` | Authoring each part of a level so it exports correctly |
 | `unity-engine-platform.md` | The **Unity WebGL game platform**: the WebGL player build, the `com.codewrx.webmessagebus` bridge, `UnitySceneViewer` |
 
@@ -21,7 +21,8 @@ Unity plays two roles, kept apart: the asset editor of the **BabylonJS game plat
 build) and a game platform of its own, **Unity WebGL** (a WebGL player build). The rules below that say "never builds a
 Unity player" are BabylonJS game platform rules; the Unity WebGL game platform builds one with §7.3's commands.
 
-**Verified against** Unity CLI **1.0.0-beta.11** on macOS arm64.
+**Verified against** Unity CLI **1.0.0-beta.11** on macOS arm64. §2 (exit codes) and §5.2 (`unity close`) were
+re-verified on Unity CLI **1.4.0** on 2026-12-17.
 
 ---
 
@@ -74,8 +75,9 @@ unity changelog --no-pager | head -80     # what changed
 **Read failures from stdout, not stderr.** A failed command still writes a complete envelope to stdout with
 `success: false`; `errors[0].code` is the stable token to branch on. **Branch on `success`, never on `data`** —
 `data` can be populated on failure (e.g. `data.candidates` on `AMBIGUOUS_EDITOR`). Stderr carries only human
-diagnostics. A few commands still print `{"error":…}` to stderr with empty stdout — treat that as a known CLI bug,
-not a shape to code against.
+diagnostics. **`unity command` is the exception (CLI 1.3.0):** it prints the command's bare result with no envelope,
+and on failure prints `error: <message>` on stderr with nothing on stdout — branch on its exit code
+(`unity-editor-commands.md` §0, rule 5). `--detach` still prints an envelope (`.data.jobId`).
 
 ### Exit codes
 
@@ -87,9 +89,20 @@ not a shape to code against.
 | 3 | Authentication failure — sign in again |
 | 4 | Precondition not met (no licence active, floating server not configured) |
 | 6 | Command failed (definitive — retrying the same command will not help) |
-| 7 | A required service or Editor could not be reached, so the outcome is **unknown** — worth retrying (`recompile`, `doctor --ci`, cloud reads) |
+| 7 | A required service could not be reached, so the outcome is **unknown** — worth retrying (`doctor --ci`, cloud reads) |
 | 8 | `unity test` only — tests ran and **failed** (never retry) |
-| 130 / 143 | SIGINT / SIGTERM |
+| 9 | Another process holds the install lock — retry |
+| 10 | The Editor did not become ready in time — retry |
+| 11 | What the command names does not exist (a project, a release, a module) |
+| 12 | No running Editor answered — none running, none matches, or it refused the connection — retry once one is up |
+| 13 | The Editor answered but rejected the call: no command by that name, or an argument (a handle) that does not resolve (`Could not resolve 'target': …`) — both verified on CLI 1.4.0 |
+| 14 | An operation ran out of time (an Editor request, an HTTP request, a batch run) — retry |
+| 15 | A build or job the command waited on finished unsuccessfully |
+| 16 | `JOB_SUSPENDED` (1.4.0+) — a job the command watched waits on a person to resume or approve it — retry after they do |
+| 17 | `UNAVAILABLE` (1.4.0+) — the target answered but can't do this now: it is busy (the Editor is busy) — retry. CLI 1.3.0 reported a busy Editor as 6 |
+| 18 | `AWAITING_INPUT` (1.4.0+) — the target answered but waits on a person first: a dialog to dismiss, a prompt to answer — ask the user, then retry |
+| 19 | `PARTIAL_RESULT` (1.4.0+) — the command answered, but part of its report could not be read — retry |
+| 130 / 141 / 143 | SIGINT (`INTERRUPTED`) / the reader of stdout closed the pipe (`OUTPUT_CLOSED`, 1.4.0 lists it) / SIGTERM (`TERMINATED`) |
 
 ### Environment variables
 
@@ -172,7 +185,7 @@ install it into the editor the project uses, and follow `unity-engine-platform.m
 ### 5.1 Create
 
 ```bash
-unity templates list --editor 6000.5.10f1 --type core --format json    # real template ids — never guess
+unity templates --editor-version 6000.5.10f1 --type core --format json   # real template ids — never guess
 unity projects new MyGame --path ~/UnityProjects \
   --editor-version 6000.5.10f1 --template com.unity.template.urp-blank --format json
 ```
@@ -191,7 +204,7 @@ it can still prompt unless every option is supplied.
 | `com.unity.template.3d` / `.2d` | Built-in | **Deprecated from Unity 6.5, removed in 6.7.** Only when the user explicitly asks for Built-in |
 
 **Traps:**
-- `unity templates list` does **not** resolve `lts` / `latest` — pass a concrete `6000.x.y`.
+- `unity templates` does **not** resolve `lts` / `latest` — pass a concrete `6000.x.y`.
 - **Wait for the create command to exit.** `Packages/manifest.json` appears early; `ProjectSettings/ProjectVersion.txt`
   is written **last**. Polling for the manifest reports "ready" too soon, and the next command fails confusingly
   (`unity pipeline install` then says *"Pipeline package requires Unity 6.0 or higher. Project version: unknown"*).
@@ -204,8 +217,12 @@ it can still prompt unless every option is supplied.
 ```bash
 unity open ~/UnityProjects/MyGame                      # correct Editor version for the project; returns immediately
 unity open ~/UnityProjects/MyGame --wait               # block until the Editor exits (macOS/Linux)
-unity close ~/UnityProjects/MyGame                     # graceful quit — EXITS WITHOUT SAVING (save_all first)
-unity close ~/UnityProjects/MyGame --force --timeout 30 # SIGTERM then SIGKILL if it will not quit
+unity command editor save_all --project-path ~/UnityProjects/MyGame   # save your scenes first
+unity close ~/UnityProjects/MyGame --format json       # 1.4.0: refuses (exit 6, data.unsaved) on unsaved scenes or Prefab Stage edits
+unity close ~/UnityProjects/MyGame --save              # saves unsaved scenes, then closes; refuses (exit 6) on a Prefab Stage it can't save
+unity close ~/UnityProjects/MyGame --if-saved          # close only when the Editor confirms nothing is unsaved (the 1.4.0 default)
+unity close ~/UnityProjects/MyGame --discard           # THROWS AWAY unsaved work and names it — only per the rule below
+unity close ~/UnityProjects/MyGame --force --timeout 30 # implies --discard (throws unsaved work away), then SIGTERM/SIGKILL
 unity projects info ~/UnityProjects/MyGame --format json   # editorVersion, packages, size
 unity projects list --format json
 unity projects add ~/UnityProjects/MyGame              # register an existing folder with the Hub
@@ -214,8 +231,51 @@ unity projects upgrade ~/UnityProjects/MyGame --to 6000.5.10f1
 
 **`unity close` is the portable way to stop an Editor** — it replaces hand-rolled `kill` / `taskkill` and works on
 Windows, where a shell's `$!` is not the Editor's pid. *Verified: it quit a resident `-batchmode` Editor gracefully
-in about 1 s and removed `Temp/UnityLockfile`.* Always `unity command save_all` first: `close` discards
-unsaved changes.
+in about 1 s and removed `Temp/UnityLockfile`.* It finds the Editor through its running Pipeline instance, so the
+project need not be registered with the Hub.
+
+**Close an Editor this way — every time:**
+
+1. **Save what is yours.** `unity command editor save_all` saves scenes only (it exits 0 and leaves a Prefab Stage
+   dirty). An open Prefab Stage needs its own save — the *Saving* row of `unity-editor-commands.md` §3. Use it only
+   for Prefab Stage edits you made; for edits that are not yours, ask the user to save the prefab in Unity. The
+   one-liner (prints `false` when saved; fails harmlessly with no Prefab Stage open; verified on Unity 6000.7.1f1 with Pipeline 1.1.0):
+   ```bash
+   unity command script eval 'var stage = UnityEditor.SceneManagement.PrefabStageUtility.GetCurrentPrefabStage(); UnityEditor.PrefabUtility.SaveAsPrefabAsset(stage.prefabContentsRoot, stage.assetPath); stage.ClearDirtiness(); return stage.scene.isDirty;' --project-path "$PROJ"
+   ```
+2. **Run a plain `unity close <project>`.**
+3. **On exit 6, read `data.unsaved`** in the stdout envelope, then save those items or ask the user.
+
+*Verified on CLI 1.4.0:* a plain close with an unsaved scene and a dirty Prefab Stage exits **6** and leaves the
+Editor running. The envelope carries `"success": false`, `"closed": false`, `"reason": "unsaved_changes"`,
+`"unsaved": ["Assets/Scenes/SampleScene.unity", "Assets/Probe.prefab"]` and `errors[0].code`
+`PROJECTS_CLOSE_UNSAVED_CHANGES`, with the message "…has unsaved changes (Assets/Scenes/SampleScene.unity,
+Assets/Probe.prefab), so it wasn't closed. Re-run with --save to save them first, or --discard to close without
+saving." In the human format the table goes to stdout and the `Error:` line to stderr. A clean close exits 0 with
+`"closed": true`, `"method": "graceful"` and `"unsaved": []`.
+
+**The flags (1.4.0; only one at a time).**
+- **`--save`** saves unsaved **scenes**, then closes. It cannot save an open Prefab Stage: it saves the scenes, then
+  refuses with exit 6, `data.unsaved` listing only the prefab, and "…has unsaved work that --save can't save
+  (Assets/Probe.prefab), so it wasn't closed. Save it in the editor, or re-run with --discard to close without
+  saving." It never throws a Prefab Stage edit away.
+- **`--if-saved`** closes only when the Editor confirms it has no unsaved scenes or Prefab Stage edits. That is the
+  default; the flag just says so.
+- **`--discard`** closes without saving and names, in `data.unsaved`, what it threw away.
+- **`--force` implies `--discard`**: it throws away every unsaved scene and Prefab Stage edit, then terminates the
+  process (SIGTERM, then SIGKILL) when the Editor offers no graceful channel, or once `--timeout` runs out.
+  *Verified: `--force` on a dirty scene exited 0, listed the scene in `data.unsaved`, and the edit was not on disk.*
+
+**`--discard` and `--force` destroy work.** Use them only on work that is provably yours to lose — an Editor you
+started whose edits you do not want, an Editor in Safe Mode — or after the user says yes. Never use them to get past
+an exit-6 refusal on someone else's edits.
+
+**"Could not check."** From the help text: "On an editor with no graceful-close channel, it says the unsaved work
+could not be checked." The Editor is left open then too (`reason: "unsaved_unverified"`, read from the binary and
+never seen live). Treat it like any refusal: save, or ask the user.
+
+**CLI 1.3.0** does not check: `unity close` quits without saving, and unsaved changes are lost. On 1.3.0, always
+save first (`editor save_all`, and the Prefab Stage one-liner), then close.
 
 ### 5.3 Project health — no Editor needed
 
@@ -241,7 +301,7 @@ unity assets export Assets/Levels/Level01 Assets/Prefabs --output Level01.unityp
 
 `assets import` is how an agent pulls in an Asset Store-era package without the Editor's import dialog; it checks
 the archive first, so a bad path fails in milliseconds, not after an Editor boot. With an Editor already open on
-the project, close it first (§5.2) or use the live Editor's `import_asset` for single files.
+the project, close it first (§5.2) or use the live Editor's `asset import` for single files.
 
 ---
 
@@ -265,13 +325,13 @@ project **contains the current directory** (deepest wins). No match or a tie fai
 
 **`unity status`** lists connected Editors (`data.instances[] {port, project, version, pid, state}`) — a headless
 `-batchmode` Editor was listed in verification (beta.11), though Unity's own skill says otherwise. **Gate readiness
-on `unity command --project-path <proj>` succeeding**, which works for every Editor kind. `unity pipeline list` adds
+on `unity command --project-path <proj>` succeeding**, which works for every Editor kind. `unity pipeline editors` adds
 the Pipeline version, `data.instances[].pipelineServer.isReachable`, and **Safe Mode** detection per Editor.
 
 ### Two false negatives before concluding "no Editor"
 
 1. **Safe Mode.** A project with C# compile errors boots into Safe Mode, where the Pipeline package does not load —
-   `unity command` / `status` / `recompile` cannot connect at all. Confirm with `unity pipeline list`
+   `unity command` / `status` / `recompile` cannot connect at all. Confirm with `unity pipeline editors`
    (`data.summary.instancesInSafeMode`, `data.instances[].safeMode` (it is `null` when the Editor is not in Safe Mode — check it before reading `.detected`)); then fix the `.cs` errors on disk and
    restart the Editor. Recovery loop: `unity-exporter-cli.md` §15.
 2. **A sandboxed agent shell.** A restrictive sandbox can block the loopback connection or the discovery file, so a
@@ -312,7 +372,7 @@ batch Editor and needs **no** Pipeline package. With an Editor already running, 
 ### 7.3 Player builds — `unity build`
 
 **On the BabylonJS game platform** the Babylon Toolkit pipeline **never builds a Unity player** — Unity is only the
-editor, and every level ships as glTF through `CanvasToolsExporter.BuildProject` / `bt_export_level`
+editor, and every level ships as glTF through `CanvasToolsExporter.BuildProject` / `bt export_level`
 (`unity-exporter-cli.md` §9–§11). The Unity-side comparison for a browser check is a Game-view capture or Play Mode in
 the Editor, not a player build. There the commands are listed for reference only.
 
@@ -383,6 +443,12 @@ unity skill refresh                              # after every self-update
 unity mcp configure claude-code [--project-path P]   # expose a live Editor's commands as MCP tools (for claude-code this writes no file; it prints the setup steps)
 unity shell --protocol ndjson                    # one warm CLI process; {"id":"1","argv":["status","--format","json"]} per line
 ```
+
+**The Pipeline's own agent skill (1.4.0).** `unity pipeline install` / `unity pipeline upgrade` also write the
+`unity-pipeline` agent skill into the project: `<project>/.claude/skills/unity-pipeline/SKILL.md` and `SECURITY.md`
+(nothing goes to `~/.claude/skills/`). `--install-global-skill` gives the old behaviour: "Install the unity-pipeline
+agent skill in your home folder, for every project, instead of in the project". `--no-skill`: "Do not install or
+update the unity-pipeline agent skill".
 
 How Unity's skills relate to this reference, and the precedence rule, is in `skills-repository.md` → *Vendor
 skills — Unity*. **This reference wins on any conflict** — Unity's skills assume a Unity-player workflow, not a

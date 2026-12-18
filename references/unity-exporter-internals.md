@@ -57,8 +57,9 @@ namespace CanvasTools
 `UnityTools.ShowMessage` is a thin wrapper over `EditorUtility.DisplayDialog`, and `UnityTools.ReportProgress`
 wraps `EditorUtility.DisplayProgressBar`. `BuildProject` calls both. That produces two distinct failures:
 
-- **In a live GUI Editor** (`unity command eval`), the completion dialog is **modal on the main thread**. Your
-  `eval` call blocks until a human clicks it, and the call times out. `eval`/`eval_file` have their OWN `timeout` parameter (milliseconds, default 5000). The CLI's `--timeout` (seconds) shares the name but only raises how long the CLI waits, so it cannot lift the 5 s limit — the work may still finish, but you lose the result.
+- **In a live GUI Editor** (`unity command script eval`), the completion dialog is **modal on the main thread**. Your
+  `script eval` call blocks until a human clicks it, and the call times out (`--timeout`, seconds, default 30) —
+  the work may still finish, but you lose the result.
 - **In batch mode**, Unity refuses to show dialogs, logging `Cancelling DisplayDialog: …`. The pre-build
   confirm is `if (!UnityTools.ShowMessage(...)) return;` — a cancelled dialog is **not** an OK, so
   `BuildProject(EditorBuildType.Scene, null, …)` **returns immediately having exported nothing**, while
@@ -70,7 +71,7 @@ completion dialog.
 
 **`SuppressDialogs` (toolkit 9.25+).** `CanvasTools.CanvasToolsExporter.SuppressDialogs = true` makes every
 `UnityTools.ShowMessage` log instead of opening a modal, and answer *OK* — so `Scene`-mode prefab exports and
-failure paths cannot wedge a GUI Editor. The `bt_*` commands set it **around each call and restore it in a
+failure paths cannot wedge a GUI Editor. The `bt` commands set it **around each call and restore it in a
 `finally`**. Do the same in your own code — it is **not** a mode: the Editor you drive is the one a person may be
 clicking in, and leaving it set silences their dialogs (a domain reload resets it to `false`):
 
@@ -81,7 +82,7 @@ try { CanvasTools.CanvasToolsExporter.BuildProject(EditorBuildType.Scene, transf
 finally { CanvasTools.CanvasToolsExporter.SuppressDialogs = prev; }
 ```
 
-**Use the `bt_*` commands (§11)** rather than calling `BuildProject` yourself — they already do all of this.
+**Use the `bt` commands (§11)** rather than calling `BuildProject` yourself — they already do all of this.
 
 ### 9.2 The `DefaultProjectFolder` trap — read this before your first export
 
@@ -100,7 +101,7 @@ No default project folder specified.
 domain reload, so the static repopulates itself), or `bt-bootstrap.cs` in a headless one. Either also performs
 the rest of the bootstrap (layers, FreeImage, shader list, namespace) that `BuildProject` alone does not.
 
-Setting the static by hand is what every `bt_*` command does before exporting, and what your own code must do
+Setting the static by hand is what every `bt` command does before exporting, and what your own code must do
 wherever no panel exists:
 
 ```csharp
@@ -120,7 +121,7 @@ CanvasToolsInfo.DefaultProjectFolder = UnityTools.GetDefaultExportFolder();
 | Guard | Fix |
 |---|---|
 | TypeScript compile failed (9.25+: `LastBuildResult != 0`, `Debug/tsc-errors.txt`) — the scene stage is **skipped** | Fix the `.ts` error (§8.2) and re-export |
-| `EditorApplication.isCompiling` | `unity command recompile_status` until `completed` |
+| `EditorApplication.isCompiling` | `unity command script recompile_status` until `completed` |
 | `Lightmapping.isRunning` | Wait for the bake, or cancel it |
 | `Lightmapping.lightingSettings is null` (throws, does not warn) | Create and assign a LightingSettings asset — §8.1 |
 | `DefaultProjectFolder` empty / uncreatable | §9.2 |
@@ -194,8 +195,8 @@ Skybox files (`assets/<sky>_px.png` …, `assets/<sky>_sky.env`, `assets/<sky>_i
 
 **File names.** With the default `ExportCaseMode = UseDefaultCasing` (0), a level keeps its scene's name
 (`Level01.gltf`); with `ForceLowerCasing` (1) every output path and file name is lowercased (`level01.gltf`).
-URLs are case-sensitive on the dev server and on Linux hosts — **always use the path `bt_export_level` /
-`bt_export_prefab` returns** rather than assuming a case.
+URLs are case-sensitive on the dev server and on Linux hosts — **always use the path `bt export_level` /
+`bt export_prefab` returns** rather than assuming a case.
 
 The full scene-level key set emitted for a level (for reference when reading exported glTF):
 `skybox`, `skyreflections`, `createpolynomials`, `sunposition`, `sunrotation`, `windzones`,
@@ -224,10 +225,10 @@ string `[Config]`), alongside `build.json`, `project.json`, `deploy.json`, `cach
 `index.html` / `engine.html` / CSS overrides. `CanvasToolsInfo.CreateSettings()` reads it; `SaveSettings()`
 writes it — and **`BuildProject` calls `SaveSettings()` on every run**.
 
-Prefer setting fields through `eval` on a live Editor (the in-memory singleton is what the export reads):
+Prefer setting fields through `script eval` on a live Editor (the in-memory singleton is what the export reads):
 
 ```bash
-unity command eval_file "$PROJ/AgentScripts/settings.cs" --project-path "$PROJ"
+unity command script eval --file "$PROJ/AgentScripts/settings.cs" --project-path "$PROJ"
 ```
 ```csharp
 var info = CanvasToolsInfo.Instance;
@@ -331,32 +332,33 @@ A **prefab export with an explicit `folder`** writes straight into that folder �
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `No default project folder specified.` | Bootstrap never ran, or a domain reload wiped the static | Use the `bt_*` commands (they set it); otherwise dock the panel or run `bt-bootstrap.cs` (§5.1, §9.2) |
+| `No default project folder specified.` | Bootstrap never ran, or a domain reload wiped the static | Use the `bt` commands (they set it); otherwise dock the panel or run `bt-bootstrap.cs` (§5.1, §9.2) |
 | Export worked, then broke after a recompile / play-mode toggle | Domain reload wiped `DefaultProjectFolder`; the panel is closed or floating, so nothing re-ran `OnEnable()` | **Dock** the panel so `OnEnable()` re-runs on every reload (§5.1) |
 | Missing toolkit layers, shaders, or texture export fails on macOS | `CVPanel.OnEnable()` bootstrap never ran — `BuildProject` does not perform it | Run `bt-bootstrap.cs` (headless) or dock the panel (GUI) — §5.1 |
 | Export "succeeds" in batch but writes nothing | `Scene`/`Project` pre-build dialog was cancelled by batch mode | Use `EditorBuildType.Automate` (§9.1) |
-| `eval` times out but the file appears | A modal completion dialog is blocking the GUI Editor (`editor_status` → `blocked_by_dialog`) | Use the `bt_*` commands or wrap the call in `SuppressDialogs` (§9.1) |
-| `unity command` finds no Editor, one is open | Safe Mode, a sandboxed agent shell blocking loopback, or several Editors (`AMBIGUOUS_EDITOR`) | `unity pipeline list`; pass `--project-path`; gate on `unity command`, not `unity status` (`unity-cli-reference.md` §6) |
+| `script eval` times out but the file appears | A modal completion dialog is blocking the GUI Editor (`editor status` → `blocked_by_dialog`) | Use the `bt` commands or wrap the call in `SuppressDialogs` (§9.1) |
+| `unity command` finds no Editor, one is open | Safe Mode, a sandboxed agent shell blocking loopback, or several Editors (`AMBIGUOUS_EDITOR`) | `unity pipeline editors`; pass `--project-path`; gate on `unity command`, not `unity status` (`unity-cli-reference.md` §6) |
 | `Cannot connect to Pipeline server` | Package missing, or Unity < 6000.3 (CS0246 `IPreprocessBuildWithContext` in `Editor.log`) | `unity pipeline install`; on older Unity use `-executeMethod` (§7.4) |
-| `There is a project compile in progress.` | `EditorApplication.isCompiling` | Poll `unity command recompile_status` until `completed` |
+| `There is a project compile in progress.` | `EditorApplication.isCompiling` | Poll `unity command script recompile_status` until `completed` |
 | `There is a lightmap bake in progress.` | `Lightmapping.isRunning` | Wait or cancel the bake |
 | `Pro tools license expired / does not have seat` | License gate in `BuildProject` | Sign into Unity as the licensee; link the project to the licensed org |
 | `Pro Tools Disabled: Exporting standard community edition content` | No `Assets/[Config]/license.json` | **NOT harmless.** The export runs but silently drops every physics and collision block, and the Animator, AudioSource, NavMeshAgent, CharacterController, ParticleSystem, LineRenderer, TrailRenderer, SpriteRenderer, TilemapRenderer, Canvas, Terrain, VideoPlayer, PostProcess, camera-AA and LOD components. See §0 |
 | Exported glTF has geometry and scripts but no physics or native components | Community edition — the Pro gate stripped them | Install `license.json`, verify `ToolkitManager.IsPro()` is true, re-export (§0) |
-| `CanvasTools` type not found in `eval` | Toolkit package missing or not compiled | §5, then `recompile` |
+| `CanvasTools` type not found in `script eval` | Toolkit package missing or not compiled | §5, then `script recompile` |
 | Prefab exported with skybox/fog | `selection` was `null` | Pass a non-empty `Transform[]` (§10) |
 | Image/texture tooling fails on macOS with a FreeImage load error | Native image library vs Apple Silicon build | Install the `x86_64` Editor (`-a x86_64`) and run under Rosetta |
-| `bt_export_level` fails: `TypeScript compile failed (exit N)` | A `.ts` error; the scene stage was skipped | Read `Debug/tsc-errors.txt`, fix, re-export (§8.2) |
+| `bt export_level` fails: `TypeScript compile failed (exit N)` | A `.ts` error; the scene stage was skipped | Read `Debug/tsc-errors.txt`, fix, re-export (§8.2) |
 | WEBP/KTX2 textures missing or export errors | `cwebp` / `ktx` tools not installed | Install them, or use `TextureImageFormat = 0` (PNG) |
 | Prefab export produced no file / odd extension | `PrefabFileFormat` set to a non-enum value (e.g. `2`) | `GLB` is `1` (§13) |
-| Level exported but has no navigation | `NavigationMesh.bin` missing — Unity's `bake_navmesh` is not what the exporter reads | Bake the toolkit Recast surface (`unity-authoring-recipes.md` §12) |
+| Level exported but has no navigation | `NavigationMesh.bin` missing — Unity's `navmesh bake` is not what the exporter reads | Bake the toolkit Recast surface (`unity-authoring-recipes.md` §12) |
 | Baked lights are not in the node list (`Baked lights` warning) | Expected — a Baked light is carried by its bake (lightmaps + light probes) | Nothing to fix. If a Baked light had children, they were skipped too — re-parent them (`unity-authoring-recipes.md` §3) |
 | Dynamic objects look unlit or flat | No light-probe network: no baked `LightProbeGroup` / APV, or an asset-container export (the network is hosted on the `SceneController`, or on the first active exported node without one) | Fix whichever is missing and re-bake (`unity-authoring-recipes.md` §5) |
 | Browser frame differs from the Unity frame of the same camera | A feature carried differently, or a toolkit parity gap | Find the feature's row in `unity-authoring-recipes.md` §0; if none explains it, record a parity gap with both captures (§21) |
-| Sky exported but reflections are sharp / unfiltered (no prefiltered IBL) | IBL source `ReflectionProbe-N.exr` never baked (`SKYBOX: You must generate the scene lighting`) | `bake_lighting` after setting the skybox (`unity-authoring-recipes.md` §7) |
-| `unity pipeline install --version` rejected | Flag collides with global `-V` | Use `--package-version` |
+| Sky exported but reflections are sharp / unfiltered (no prefiltered IBL) | IBL source `ReflectionProbe-N.exr` never baked (`SKYBOX: You must generate the scene lighting`) | `lighting bake` after setting the skybox (`unity-authoring-recipes.md` §7) |
+| `unity pipeline install --version` rejected (CLI before 1.3.0) | Flag collided with global `-V` | Use `--package-version` there; CLI 1.3.0 takes `--version` |
 | `Pipeline package requires Unity 6.0 or higher. Project version: unknown` on a 6000.x project | Project creation had not finished — `ProjectVersion.txt` is written last | Wait for `unity projects new` to exit (§3) |
 | `PIPELINE_MANIFEST_WRITE_FAILED` | `unity pipeline install` into a project an Editor already has open | Install before opening, or `unity close` first |
+| `unity close` exits 6: "…has unsaved changes (…), so it wasn't closed." — the Editor keeps running | An unsaved scene or Prefab Stage (CLI 1.4.0 checks before it closes; `data.unsaved` lists them) | Save it (`unity-cli-reference.md` §5.2) — or ask the user when it is not yours — then close again. `--discard` only on work that is provably yours to lose or after the user says yes (`unity-exporter-cli.md` §6.4) |
 | `Lightmapping.lightingSettings is null` on export | Scene was created programmatically and has no LightingSettings asset | Create and assign one — §8.1 |
 | A null-check on `Lightmapping.lightingSettings` throws | The getter itself throws when unset | Probe with `TryGetLightingSettings` (§8.1) |
 | Build fails compiling scripts / `tsc` not found | `npm install` never run in the project root | §5.2 — run it after `package.json` appears |
@@ -365,12 +367,12 @@ A **prefab export with an explicit `folder`** writes straight into that folder �
 | `Invalid Pro Tools License Hash Key` | Seed mismatch — `companyName` (EnterprisePartner) or `productGUID` (all other plans) does not match the licence | §0 — a licence cannot be copied between projects unless it is EnterprisePartner and the Company Name matches |
 | Pro licence valid on desktop, community in CI | `EnterprisePartner` needs `projectId` + `organizationName`, both empty headless | Use a seat-based plan or a wildcard-org licence (§0) |
 | Poll loop dies with "cannot connect" mid-package-add | Domain reload takes the Pipeline server down ~15–25 s | Treat connection failure as "not ready yet" (§7.3) |
-| `eval` returned but the value looks empty | The value is nested at `data.result.result` (other commands: `data.result`) | Parse that path (§7.3), or use `--result-only` |
-| `eval` fails with `Identifier expected` / `is a namespace but is used like a type` | A `using` directive in an `eval` / `eval_file` snippet | Fully qualify, or use `run_script` (§7.3) |
+| `script eval` returned but the value looks empty | Pipeline 0.x / CLI < 1.3 nested it at `data.result.result` | CLI 1.3.0 prints the bare value — upgrade, or parse that path (§7.3) |
+| `eval` fails with `Identifier expected` / `is a namespace but is used like a type` | A `using` directive in a Pipeline 0.x snippet (1.x accepts them) | Upgrade the Pipeline, fully qualify, or use `script run` (§7.3) |
 | Editor is drivable but `CanvasTools` does not exist | Only `com.unity.pipeline` was installed — the two Toolkit packages were skipped | Install **all three** (§4.1) |
 | UPM rejects the manifest / package not found | Wrong package key — it is `org.khronos.unitygltf` and `com.babylontoolkit.editor`, not `com.khronos.*` or `com.babylontoolkit.professionaledition` | Fix the keys (§4) |
 | Dev server "starts" but nothing is served | `WebServer.IsStarted` was already true, `HostPreviewType` is `RemoteWebServer`, or `DefaultProjectFolder` is empty | Check all four guards (§12.2); the server starts **once per Editor session** |
 | Cannot free the dev server port | `WebServer` has no stop API — the listener lives for the session | Quit the Editor (§12.2) |
-| `StartDevelopmentServer` not found | Toolkit older than 9.25 | Use `bt_devserver_start`, which probes and falls back (§12.4) — or upgrade the package |
+| `StartDevelopmentServer` not found | Toolkit older than 9.25 | Use `bt devserver_start`, which probes and falls back (§12.4) — or upgrade the package |
 
 ---

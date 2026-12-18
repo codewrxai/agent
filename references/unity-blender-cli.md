@@ -50,7 +50,7 @@ it needs with the generation MCP servers (`web-kie-servers.md`), then bring it i
 level. Placeholder geometry you authored beats a question that stops the job.
 
 **You can see your own output.** Render a frame or a turntable, open the PNG, judge it, and iterate — the same
-closed loop as `unity command screenshot` on the Unity side. Decide for yourself whether the asset is right.
+closed loop as `unity command capture game_view` on the Unity side. Decide for yourself whether the asset is right.
 
 > **Yes, Blender is fully headless.** `blender --background --python script.py` is a first-class, long-stable
 > workflow — considerably better supported than Unity's equivalent. Every command, operator and snippet in this
@@ -83,7 +83,7 @@ Headless startup, including a short introspection script, measured at **~0.9 s**
 |---|---|---|
 | Role | Anything `bpy` can do — most often fixing/preparing **assets**: meshes, skinning, materials, animation | Compose **scenes/levels**, add interactive components, export interactive glTF |
 | Headless | `--background` (mature, no workarounds needed) | `-batchmode -nographics` + the bootstrap in `unity-exporter-cli.md` §4B |
-| Scripting | `bpy` Python API — the *same* API the GUI uses | C# via `unity command eval` |
+| Scripting | `bpy` Python API — the *same* API the GUI uses | C# via `unity command script eval` |
 | Typical input | `.blend`, `.fbx`, `.glb`, `.obj`, `.usd` | a Unity project |
 | Typical output | a repaired `.fbx` / `.glb` / `.blend` | `.gltf` / `.glb` game level or asset container |
 
@@ -754,7 +754,7 @@ cp "$FBX" "$FBX~"                     # ALWAYS - the write is destructive
 
 "$BLENDER" -b --factory-startup --python-exit-code 1         --python reweight.py -- "$FBX" "$FBX"      # same path in and out
 
-unity command bt_refresh --project-path "$PROJ"
+unity command bt refresh --project-path "$PROJ"
 ```
 
 (Unity ignores files whose names end in `~`; a backup with any other name inside `Assets/` is imported and ends up committed.)
@@ -771,7 +771,7 @@ curl -sS -o /dev/null -w "%{http_code}\n" "http://localhost:8888/scenes/Level01.
 Confirm the GUID really did survive:
 
 ```bash
-unity command eval 'string p="Assets/Models/character.fbx";
+unity command script eval 'string p="Assets/Models/character.fbx";
 var i=(UnityEditor.ModelImporter)UnityEditor.AssetImporter.GetAtPath(p);
 return UnityEditor.AssetDatabase.AssetPathToGUID(p) + " rig=" + i.animationType + " scale=" + i.globalScale;'   --project-path "$PROJ"
 ```
@@ -883,7 +883,7 @@ Write to a new path, then **copy the importer settings you care about**, because
 
 ```bash
 "$BLENDER" -b --factory-startup --python-exit-code 1         --python variant.py -- "$PROJ/Assets/Models/character.fbx"                               "$PROJ/Assets/Models/character_LOD1.fbx"
-unity command bt_refresh --project-path "$PROJ"
+unity command bt refresh --project-path "$PROJ"
 ```
 
 ```csharp
@@ -1588,7 +1588,7 @@ modelling, bake and export traps → §6.1 · one reference per asset domain →
 ```bash
 cp "$FBX" "$FBX~"                                      # in-place writes are destructive
 "$BLENDER" -b --factory-startup --python-exit-code 1 --python fix.py -- "$FBX" "$FBX"
-unity command bt_refresh --project-path "$PROJ"
+unity command bt refresh --project-path "$PROJ"
 # in place  -> GUID + importer settings preserved, all scene refs survive
 # new path  -> new GUID, importer settings RESET - copy them across (8.3)
 

@@ -55,7 +55,7 @@ exporter; only the licence differed.
 #### Always check the licence BEFORE trusting an export
 
 ```bash
-unity command eval 'return "pro=" + ToolkitManager.IsPro() + " type=" + ToolkitManager.GetLicenseType() + " name=" + ToolkitManager.GetLicenseName();' --project-path "$PROJ"
+unity command script eval 'return "pro=" + ToolkitManager.IsPro() + " type=" + ToolkitManager.GetLicenseType() + " name=" + ToolkitManager.GetLicenseName();' --project-path "$PROJ"
 ```
 
 Or read it back out of the exported file — the tier is baked in as `scenes[0].extras.metadata.license`:
@@ -150,7 +150,7 @@ session. There is:
 > owner's account by its own pass.
 
 **When it is checked.** Automatically, **once, at the start of `BuildProject`** whenever a key is set — so a plain
-`bt_export_level` with `CODEWRX_API_KEY` set exports as Pro. Explicitly with `unity command bt_license --refresh true`,
+`bt export_level` with `CODEWRX_API_KEY` set exports as Pro. Explicitly with `unity command bt license --refresh true`,
 the window's check button, or `ToolkitManager.HasActiveCodewrxKey(force: true)`. It is blocking HTTP (15 s timeout),
 cached for the session, and **never called from `IsPro()`**.
 
@@ -177,16 +177,16 @@ After a grant: `IsPro()` → `true`, `GetLicenseType()` → `"SmallBusiness"`, `
 
 ```bash
 export CODEWRX_API_KEY="cwx_…"     # the user's key; set before the Editor starts, never written to a file
-unity command bt_license --refresh true --project-path "$PROJ"
+unity command bt license --refresh true --project-path "$PROJ"
 # license    : SmallBusiness (codewrx key)
 # pro        : True
 # name       : codewrx key …abcd
 # codewrxKey : cwx_…abcd (CODEWRX_API_KEY)
 # keyCheck   : active
-unity command eval 'return ToolkitManager.IsPro();' --project-path "$PROJ"   # gate the export on True
+unity command script eval 'return ToolkitManager.IsPro();' --project-path "$PROJ"   # gate the export on True
 ```
 
-`bt_status` carries the same `license : <type> (<source>)` line, where the source is `automation`, `codewrx key`,
+`bt status` carries the same `license : <type> (<source>)` line, where the source is `automation`, `codewrx key`,
 `subscription email`, `license.json` or `none`. If `pro` is `False`, read `keyCheck`: `refused: …` is the owner's
 to fix in codewrx Settings, `unreachable: …` is worth one retry, `no key` means the Editor was started without
 `CODEWRX_API_KEY` (restart it from a shell that has it, or have the user save the key in the window).
