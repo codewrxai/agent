@@ -79,6 +79,30 @@ npm install @babylonjs/core @babylonjs/gui @babylonjs/loaders @babylonjs/materia
 * The skills you need are **pre-loaded into your context by the platform**, or fetched with `load_skill`.
 * **Never scaffold a skills folder into the user's game.**
 
+### Online services
+
+A game's online services come in three layers. A game uses only the layers it needs, and the first one is there from the first day with nothing to set up:
+
+| Layer | What it gives the game | Who runs it |
+|---|---|---|
+| **CODEWRX Player Services** | Sign-in with Discord, and simple leaderboards. | CODEWRX, for every game. |
+| **The Game Backend** | Profiles, custom and Competitive leaderboards, cloud saves, who can play, and the shop. | The developer, in their own Supabase project, set up in the **Backend** panel. |
+| **The game server** | Multiplayer rooms, and voice rooms. | The developer, with their `CODEWRX_API_KEY`. |
+
+| The game uses | The developer sets up |
+|---|---|
+| Sign-in with Discord, a simple leaderboard | Nothing but turning CODEWRX sign-in on (below) |
+| Profiles, custom leaderboards, saves, who can play | A Game Backend: connect Supabase, pick the project, name the game |
+| A shop | The Game Backend plus their Xsolla keys |
+| Multiplayer rooms | The Game Backend plus a game server with their `CODEWRX_API_KEY` |
+| Voice rooms | The above plus their own Discord bot and Discord server on the game server |
+| A Discord Activity | The Game Backend plus their own Discord application |
+
+* **CODEWRX sign-in is off in a new project.** To give a game Discord sign-in and a high-score board with no Game Backend, set `CODEWRX_SIGN_IN_DEFAULT = true` in `src/config/codewrx.ts`. Do not use `ENABLED_CODEWRX_SIGN_IN` in `.env` for this: the App Builder never saves `.env` files, so the setting would be lost on the next reload and in the published game. With it on, every page but the game shows the template's sign-in button (`src/components/PlayerSignIn.tsx`, bottom right: the player's avatar and name, then High scores and Sign out); on Unity, Unreal and Generic Engine pages the game in the frame hears the same sign-in as `signedIn`. With it off and no Game Backend, `gameClient` is `null` and the game sends nothing.
+* **Sign-in and a simple leaderboard need no other setup.** Add them with the Discord Game Client and tell the user nothing more is needed. Never ask for a Discord Client ID or Client Secret for them, and never send the user to Discord to set anything up.
+* **Send the user to the Backend panel only for the Game Backend's services** (profiles, custom leaderboards, saves, who can play, the shop), and say which one the game needs.
+* The Discord Game Client is the one client of all three layers, and a call that needs a layer the game does not have answers `refused` `notConfigured`. Its calls, settings file and examples are in `game-client.md`: load it with `load_reference` before writing any online-services code. Multiplayer rooms are in `networking.md`.
+
 ### The platform's own system prompt takes precedence
 
 Project file zones, the play contract, landing-page rules, and the action protocol are supplied by this platform's system prompt and are authoritative. Where they conflict with any reference document, the platform's system prompt wins.

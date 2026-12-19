@@ -51,7 +51,7 @@ feature on the classes below.
 | Host migration | The room elects a new host; `onHostMigration` → restart with the token | §12 |
 | Lobby and session list | `runner.joinSessionLobby()` → `onSessionListUpdated` | §4 |
 | Join approval | `onConnectRequest(runner, request, token)` → `request.refuse()` | §4 |
-| Sign-in, saves, leaderboards, a shop, invites, joining with the player's sign-in | The Discord Game Client (`game-client.md`) — player services live outside the network session | §16 |
+| Sign-in and simple leaderboards (CODEWRX Player Services); profiles, saves, custom leaderboards, a shop, invites (the Game Backend); joining with the player's sign-in | The Discord Game Client (`game-client.md`) — the three layers of online services live outside the network session | §16 |
 | Diagnostics and bad-network testing | `NetworkStats.show(runner)` (F8 toggles) with latency, jitter and loss sliders | §13 |
 
 Measured in the toolkit's own live tests: a client at 150 ms latency and 2 % loss drives with instant response and
@@ -217,6 +217,14 @@ scales out over Redis.
 From **3.0.0** the server is a passive service of its owner's **Game Backends**. The Game Backend is the only
 per-game setup; the server is deployed once, with one key, and serves every game of every Game Backend its owner has.
 
+The game server is the third of a game's three layers of online services (§16). What each kind of online play needs:
+
+| Online play | What the developer sets up |
+|---|---|
+| Multiplayer rooms | A Game Backend, and a game server with their `CODEWRX_API_KEY`. **No Discord application**: players sign in through CODEWRX sign-in. |
+| Voice rooms | The above, plus their own Discord bot and Discord server, set on the game server. |
+| A Discord Activity | A Game Backend, plus their own Discord application: Discord launches an Activity from the application that owns it. |
+
 - **The key.** The developer makes a `CODEWRX_API_KEY` in codewrx **Settings ▸ API Keys** (needs an active monthly
   plan) and sets it in the **server's environment** as `CODEWRX_API_KEY` (or `GAME_SERVER_CODEWRX_API_KEY`, or
   `codewrx.apiKey` in the config file). It is a secret: never in a page, a client web app, `game-backend.json` or a
@@ -230,6 +238,12 @@ per-game setup; the server is deployed once, with one key, and serves every game
   Client's `multiplayer(client).connection()` returns, §16). The server then asks that backend `can_play` for the
   join's `gameId`, so the backend's play list decides. A backend made today works within minutes, no restart.
   The server keeps no games list and no Discord sign-in of its own.
+- **Either sign-in, one identity.** A player may have reached the Game Backend through CODEWRX sign-in (the default)
+  or through the developer's own Discord application. Both give the same backend session and the same player ID,
+  `discord:<id>`, and the server admits them identically; no server setting names a sign-in.
+- **A game with no Game Backend cannot join.** Its hand-over carries an empty token, and a server run with
+  `CODEWRX_API_KEY` refuses it: online play needs a Game Backend session. CODEWRX Player Services alone give sign-in
+  and simple leaderboards, not rooms.
 - **When refused.** New joins, dedicated starts and voice starts are refused; **matches already in progress run to
   their end.**
 - **State.** `/game-server/info` reports `codewrx: { state, validUntil, noticeEndsAt }`, `state` being `active`,
@@ -242,7 +256,7 @@ per-game setup; the server is deployed once, with one key, and serves every game
 > `GAME_SERVER_DISCORD_SIGN_IN_ENABLED`, `GAME_SERVER_DISCORD_CLIENT_ID`, `GAME_SERVER_DISCORD_CLIENT_SECRET`,
 > `GAME_SERVER_DISCORD_REDIRECT_URI`, `GAME_SERVER_DISCORD_RETURN_ORIGINS`, `GAME_SERVER_DISCORD_SESSION_DAYS`) for a
 > 3.0 server.** Set up the game's Game Backend (`game-client.md`) and the
-> server's `CODEWRX_API_KEY`; that is the whole setup. Leftover 1.x / 2.x settings (`games`, `GAME_SERVER_GAMES`,
+> server's `CODEWRX_API_KEY`; that is the whole setup, with no Discord application. Leftover 1.x / 2.x settings (`games`, `GAME_SERVER_GAMES`,
 > `discordSignIn.*` and those six variables, `games[].supabase`, `leaderboards.*`) are ignored with one warning each; `payments.*` and the
 > `GAME_SERVER_XSOLLA_` / `GAME_SERVER_PAYMENTS_` variables still stop the start (exit 2). To carry 1.x games, invites
 > and bans into a Game Backend, run the `1.1.0` bridge (npm tag `legacy-1`) once and export them.
@@ -928,17 +942,42 @@ Exact signatures for every class are in the toolkit typings (ESM `@babylonjs-too
 
 ## 16. Player services
 
-**Player services — sign-in, saves, profiles, leaderboards, the shop, invites — and joining rooms go through the
-Discord Game Client ([`game-client.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/game-client.md)).
-Gameplay over the network goes through the toolkit (§2–§15).**
+**A game's online services come in three layers, and the Discord Game Client
+([`game-client.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/game-client.md)) is the one client
+of all three. Gameplay over the network goes through the toolkit (§2–§15).** A game uses only the layers it needs, and
+the first one is there from the first day with nothing to set up:
 
-- **The Discord Game Client** (`@codewrx/discord-game-client`, `createGameClient`) talks to the game's Game Backend in the developer's
-  own Supabase project: Discord sign-in, who may play, profiles, cloud saves, friends and invites, leaderboards and the
-  Xsolla shop. It never touches the engine, and it needs no network session.
+| Layer | What it gives the game | Who runs it |
+|---|---|---|
+| **CODEWRX Player Services** | Sign-in with Discord, and simple leaderboards. | CODEWRX, for every game. |
+| **The Game Backend** | Profiles, custom and Competitive leaderboards, cloud saves, who can play, and the shop. | The developer, in their own Supabase project, set up in the App Builder's **Backend** panel. |
+| **The game server** | Multiplayer rooms, and voice rooms. | The developer, with their `CODEWRX_API_KEY` (§4.3). |
+
+What the developer sets up depends on what the game uses:
+
+| The game uses | The developer sets up |
+|---|---|
+| Sign-in with Discord, a simple leaderboard | Nothing |
+| Profiles, custom leaderboards, saves, who can play | A Game Backend: connect Supabase, pick the project, name the game |
+| A shop | The Game Backend plus their Xsolla keys |
+| Multiplayer rooms | The Game Backend plus a game server with their `CODEWRX_API_KEY` |
+| Voice rooms | The above plus their own Discord bot and Discord server on the game server |
+| A Discord Activity | The Game Backend plus their own Discord application |
+
+- **The Discord Game Client** (`@codewrx/discord-game-client`, `createGameClient`) makes the same calls whichever layers
+  a game has: `signIn(client).withDiscord()` signs the player in through CODEWRX, and a simple leaderboard works with
+  no Game Backend at all. Profiles, cloud saves, who may play, friends and invites, custom leaderboards and the Xsolla
+  shop are the Game Backend's, in the developer's own Supabase project. A call that needs a layer the game does not
+  have answers `refused` `notConfigured`. The client never touches the engine, and it needs no network session.
+- **Ordinary sign-in needs nothing from the developer on Discord.** One Discord application that belongs to CODEWRX
+  signs players in to every game. Never ask a developer for a Discord Client ID or Client Secret to add sign-in, a
+  leaderboard or multiplayer rooms. Something of the developer's own on Discord is needed for two things only: voice
+  rooms (their bot and Discord server, on the game server) and a Discord Activity (their own application).
 - **Joining a room** starts in the Discord Game Client and ends in the toolkit: `multiplayer(client).connection()` gives the
   server address, the signed-in player's token and the game ID, and the game hands them unchanged to
-  `runner.startGame({ authToken, gameId, config: { serverUrl }, … })` (§5). `checkJoin`, who is online and invite links
-  are Discord Game Client calls too.
+  `runner.startGame({ authToken, gameId, config: { serverUrl }, … })` (§5). The token is the player's Game Backend
+  session, so multiplayer rooms need a Game Backend and a game server with `CODEWRX_API_KEY` (§4.3). `checkJoin`, who
+  is online and invite links are Discord Game Client calls too.
 - **Never** create tables or call Supabase directly for these services, never write a client of your own, and never
   add leaderboard, payment or sign-in routes to the game server. Unity and Unreal games call the Discord Game Client through
   `gameClient:call`.
