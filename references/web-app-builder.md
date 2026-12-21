@@ -81,26 +81,29 @@ npm install @babylonjs/core @babylonjs/gui @babylonjs/loaders @babylonjs/materia
 
 ### Online services
 
+**Before adding any online feature (sign-in, leaderboards, saves, profiles, a shop, multiplayer) or touching `src/config/game-backend.json`, read `references/game-online-services.md` first.** It is the short guide to the settings file, CODEWRX Player Services and the Game Backend (Supabase and Xsolla); `game-client.md` has every call.
+
 A game's online services come in three layers. A game uses only the layers it needs, and the first one is there from the first day with nothing to set up:
 
 | Layer | What it gives the game | Who runs it |
 |---|---|---|
-| **CODEWRX Player Services** | Sign-in with Discord, and simple leaderboards. | CODEWRX, for every game. |
-| **The Game Backend** | Profiles, custom and Competitive leaderboards, cloud saves, who can play, and the shop. | The developer, in their own Supabase project, set up in the **Backend** panel. |
+| **CODEWRX Player Services** | Sign-in with Discord, and simple leaderboards. | CODEWRX, for every game whose `enabled` is on. |
+| **The Game Backend** | Profiles, custom and Competitive leaderboards, cloud saves, who can play, and the shop. | The developer, in their own Supabase project, set up in the **Game Services** panel. |
 | **The game server** | Multiplayer rooms, and voice rooms. | The developer, with their `CODEWRX_API_KEY`. |
 
 | The game uses | The developer sets up |
 |---|---|
-| Sign-in with Discord, a simple leaderboard | Nothing but turning CODEWRX sign-in on (below) |
+| Sign-in with Discord, a simple leaderboard | Nothing |
 | Profiles, custom leaderboards, saves, who can play | A Game Backend: connect Supabase, pick the project, name the game |
 | A shop | The Game Backend plus their Xsolla keys |
 | Multiplayer rooms | The Game Backend plus a game server with their `CODEWRX_API_KEY` |
 | Voice rooms | The above plus their own Discord bot and Discord server on the game server |
 | A Discord Activity | The Game Backend plus their own Discord application |
 
-* **CODEWRX sign-in is off in a new project.** To give a game Discord sign-in and a high-score board with no Game Backend, set `CODEWRX_SIGN_IN_DEFAULT = true` in `src/config/codewrx.ts`. Do not use `ENABLED_CODEWRX_SIGN_IN` in `.env` for this: the App Builder never saves `.env` files, so the setting would be lost on the next reload and in the published game. With it on, every page but the game shows the template's sign-in button (`src/components/PlayerSignIn.tsx`, bottom right: the player's avatar and name, then High scores and Sign out); on Unity, Unreal and Generic Engine pages the game in the frame hears the same sign-in as `signedIn`. With it off and no Game Backend, `gameClient` is `null` and the game sends nothing.
+* **CODEWRX game services have one switch: `"enabled"`, the first field of `src/config/game-backend.json`.** While it is `true` (every starter ships it; only `false` turns it off, and a missing value reads as on), CODEWRX always signs players in. The App Builder writes the game's CODEWRX key (`playerServices`) into the file the first time the project opens; players then sign in with Discord and the game has leaderboards with no Game Backend. Every page but the game shows the template's sign-in button (`src/components/PlayerSignIn.tsx`, bottom right: the player's avatar and name, then High scores and Sign out); on Unity, Unreal and Generic Engine pages the game in the frame hears the same sign-in as `signedIn`. `"enabled": false` turns every CODEWRX game service off for the project: `gameClient` is `null` and the sign-in button is hidden, the App Builder writes no key and makes no boards, the ⋯ menu's **Game Services** row is disabled (*Off in src/config/game-backend.json*) and the project is left out of **Settings ▸ Game Backends**; the developer builds their own services, and the file's other fields stay as they are. Turning it back on resumes everything the next time the file is saved. Leave it `true` unless the user asks for their own services, and never set it to `false` to "fix" sign-in. The old `signInProvider` field is removed: the App Builder drops it from an older file and writes `"enabled": true` at the top. There is no environment switch: never add one, and never put client settings in `.env`.
+* **Up to five leaderboards are a list in the same file.** To give the game its own boards, write them as `defaultLeaderboards` in `src/config/game-backend.json` (`[{ "boardId": "high-score", "name": "High score" }]`, which every starter ships; optional `sortOrder` `high`/`low`, `scoreFormat` `number`/`time`, `keep` `best`/`latest`/`total`, `minimumScore`, `maximumScore`). The App Builder creates them by itself; the game posts and reads by `boardId`. Never send the user to a panel for this and never set up a Game Backend for it. Edit only this field of the file, plus `enabled` when the user asks for their own services: the App Builder and the Game Services panel write every other one (`playerServices` is the game's CODEWRX key, written on first open — never write or copy it), and the field order never changes. Competitive boards, seasons, resets or more than five boards are custom boards and need a Game Backend.
 * **Sign-in and a simple leaderboard need no other setup.** Add them with the Discord Game Client and tell the user nothing more is needed. Never ask for a Discord Client ID or Client Secret for them, and never send the user to Discord to set anything up.
-* **Send the user to the Backend panel only for the Game Backend's services** (profiles, custom leaderboards, saves, who can play, the shop), and say which one the game needs.
+* **Send the user to the Game Services panel only for the Game Backend's services** (profiles, custom leaderboards, saves, who can play, the shop), and say which one the game needs. They are reached only while `enabled` is on, and they still need the developer's own Supabase project (and, for the shop, their own Xsolla account).
 * The Discord Game Client is the one client of all three layers, and a call that needs a layer the game does not have answers `refused` `notConfigured`. Its calls, settings file and examples are in `game-client.md`: load it with `load_reference` before writing any online-services code. Multiplayer rooms are in `networking.md`.
 
 ### The platform's own system prompt takes precedence

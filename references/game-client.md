@@ -60,7 +60,7 @@ the first day with nothing to set up:
 | Layer | What it gives the game | Who runs it |
 |---|---|---|
 | **CODEWRX Player Services** | Sign-in with Discord, and simple leaderboards. | CODEWRX, for every game. |
-| **The Game Backend** | Profiles, custom and Competitive leaderboards, cloud saves, who can play, and the shop. | You, in your own Supabase project, set up in the App Builder's **Backend** panel. |
+| **The Game Backend** | Profiles, custom and Competitive leaderboards, cloud saves, who can play, and the shop. | You, in your own Supabase project, set up in the App Builder's **Game Services** panel. |
 | **The game server** | Multiplayer rooms, and voice rooms. | You, with your `CODEWRX_API_KEY`. |
 
 What you set up depends on what the game uses:
@@ -111,6 +111,7 @@ you set up a Game Backend it names that too:
 
 ```json
 {
+  "enabled": true,
   "version": 1,
   "gameId": "my-kart-racer",
   "supabaseRef": "abcdefghijklmnop",
@@ -120,23 +121,34 @@ you set up a Game Backend it names that too:
   "services": ["signIn", "access", "profiles"],
   "kitVersion": 9,
   "playerServices": { "gameKey": "cwx-0a1b2c3d4e5f6g7h8i9j", "url": "https://codewrx.ai" },
-  "signInProvider": "codewrx"
+  "defaultLeaderboards": [
+    { "boardId": "arcade-high", "name": "Arcade" },
+    { "boardId": "fastest-clear", "name": "Fastest clear", "sortOrder": "low", "scoreFormat": "time" }
+  ]
 }
 ```
 
-Before a Game Backend is set up, `gameId`, `supabaseRef`, `supabaseUrl` and `publishableKey` are `null`.
+`enabled` is the first field and the one switch for every CODEWRX game service. Only `false` turns them off: the App
+Builder then stamps no game key, syncs no boards and leaves the project out of Game Services, and a codewrx template
+makes no client, so you build your own services. A missing field reads as on. While it is on, CODEWRX always signs
+players in.
 
-The client reads `gameId`, `supabaseUrl`, `publishableKey`, `gameServerUrl`, `playerServices` and `signInProvider`;
-the other fields are for the App Builder. You can also write the settings by hand:
+Before a Game Backend is set up, `gameId`, `supabaseRef`, `supabaseUrl` and `publishableKey` are `null`. A game
+with no Game Backend at all still has CODEWRX sign-in (`playerServices`) and up to five leaderboards
+(`defaultLeaderboards`): nothing to set up but the list.
+
+The client reads `gameId`, `supabaseUrl`, `publishableKey`, `gameServerUrl` and `playerServices`; the other fields are
+for the App Builder and the templates. You can also write the settings by hand:
 
 | Setting | What it is |
 |---|---|
+| `enabled` | The one switch for CODEWRX game services: `false` turns them off; missing reads as on. The App Builder and the templates read it; the client does not. |
 | `gameId` | The game ID: lowercase letters and digits joined by single dashes, at most 64 characters (`my-kart-racer`). |
 | `supabaseUrl` | The Game Backend's Supabase address. Missing → the parts that need a Game Backend answer `refused` `notConfigured`. |
 | `publishableKey` | The Supabase project's publishable key. It is public. Missing → the same as a missing `supabaseUrl`. |
 | `gameServerUrl` | The game server's address, when the game plays online with others; otherwise `null`. |
 | `playerServices` | `{ gameKey, url }`: the game's key on CODEWRX (`cwx-` and 20 lowercase letters and digits) and the address that serves CODEWRX Player Services. Missing or `null` → sign-in and leaderboards need a Game Backend, and the client never contacts CODEWRX. |
-| `signInProvider` | Which Discord application signs players in: `"codewrx"`, or `"developer"` for your own (see [Sign-in](#game-client-sign-in)). Missing or `null` → `"developer"` when the settings name a Game Backend, else `"codewrx"`. |
+| `defaultLeaderboards` | Up to five simple leaderboards the App Builder makes for the game on CODEWRX Player Services, with no Game Backend (see [Leaderboards](#game-client-leaderboards)). Missing → the game keeps the boards it has. A game made from a starter lists one, `high-score` (*High score*); a game with no list has the automatic `high-scores`. The App Builder reads this field; the client does not. |
 | `redirectUrl` | Where a Discord sign-in returns. Default: the current page's address. |
 | `requestTimeoutMs` | How long one call may take, in milliseconds. Default `8000`. |
 | `fetchFunction` | The `fetch` the client uses, for tests and hosts without a global `fetch`. Default `globalThis.fetch`. |
@@ -297,7 +309,12 @@ in, and every tab of the game hears a sign-in or a sign-out (the `signedIn` and 
 `client.on`).
 
 Sign-in works from the first day, through **CODEWRX Player Services**: CODEWRX signs players in to every game with its
-own connection to Discord, so there is nothing to set up, with or without a Game Backend.
+own connection to Discord, so there is nothing to set up, with or without a Game Backend. It is the only browser
+sign-in: since 3.2.0 every game signs players in through CODEWRX.
+
+CODEWRX game services have one switch: `enabled`, the first field of `src/config/game-backend.json`. Only
+`"enabled": false` turns them off — the App Builder then stamps no game key and syncs no boards, and a codewrx
+template makes no client and shows no sign-in button, so you build your own services. A missing field reads as on.
 
 ### What you set up
 
@@ -330,14 +347,13 @@ only: another game asks again, even one by the same developer. A player who remo
 - the App Builder's preview, for the game's own developer;
 - `http://localhost:5173` and `http://localhost:4173`, for a local server;
 - the game's published address on `codewrx.games`;
-- every address you add in the App Builder's **Backend ▸ Sign-in** section — your own domain, for one. At most 50.
+- every address you add in the App Builder's **Game Services ▸ Sign-in** section — your own domain, for one. At most 50.
 
 An address is matched by its origin (`https://play.example.com`), so every page of a site you added is allowed. From
 an address that is not on the list the player sees a CODEWRX page that says so, and is not sent back.
 
-**With a Game Backend.** The **Backend ▸ Sign-in** section chooses between CODEWRX sign-in and
-[your own Discord application](#advanced-your-own-discord-application). With CODEWRX sign-in the player ends up
-signed in to the Game Backend, exactly as before: the same `playerId` (`discord:<Discord id>`), so their saves,
+**With a Game Backend.** Players still sign in through CODEWRX, and end up signed in to the Game Backend, exactly as
+before: the same `playerId` (`discord:<Discord id>`), so their saves,
 scores, purchases and place on an invite list are untouched. It needs the Game Backend's kit at version 9; an older
 one answers `refused` `updateRequired` before anything opens (update it from the panel's **Overview**).
 
@@ -357,11 +373,11 @@ The page returns to the `redirectUrl` setting, or by default to the address it l
 | `ok` with the player | The player signed in. A player who is already signed in is answered at once. |
 | `refused` `popupBlocked` | The browser blocked the popup. Ask the player to allow pop-ups and press the button again. |
 | `refused` `signInDeclined` | CODEWRX sign-in, in a popup: the player chose *Not now* on the question. |
-| `refused` `signInCancelled` | The player closed the popup or left Discord's page, Discord or Supabase refused (the message carries their words), or a redirect did not leave the page. |
+| `refused` `signInCancelled` | The player closed the popup or left Discord's page, Discord refused (the message carries its words), or a redirect did not leave the page. |
 | `refused` `backendOffline` | CODEWRX cannot sign anyone in to this game right now — for one, because the developer's plan has ended. |
 | `refused` `updateRequired` | CODEWRX sign-in with a Game Backend whose kit is older than version 9. |
 | `refused` `invalidRequest` | There is no browser window. |
-| `refused` `notConfigured` | The client has neither CODEWRX Player Services nor Game Backend settings. |
+| `refused` `notConfigured` | The settings have no CODEWRX Player Services link (`playerServices`). Game Backend settings alone do not sign players in. |
 | `notSent` | CODEWRX could not be reached. Nothing opened and the page did not move. |
 
 With a redirect the page normally leaves before the call answers; the `signedIn` event, or `signIn(client).current()`
@@ -370,18 +386,16 @@ out.
 
 A player who is already signed in to the Game Backend stays signed in while CODEWRX cannot be reached.
 
-### Advanced: your own Discord application
+### Upgrading from 3.1: `signInProvider` is ignored
 
-A game with a Game Backend can sign players in with a Discord application of your own instead of CODEWRX's. Choose it
-in the App Builder's **Backend ▸ Sign-in** section, which lists what to create in the Discord Developer Portal and
-where to paste the application's Client ID and Client Secret; the settings file then says
-`"signInProvider": "developer"`. Sign-in with your own application asks Discord for the player's identity and email,
-shows your application's name on Discord's page, and asks no question on CODEWRX.
+Before 3.2.0 a game with a Game Backend could sign players in in a browser with a Discord application of its own
+(`"signInProvider": "developer"`). That sign-in is gone: the `signInProvider` setting and the `SignInProvider` type are
+deprecated and ignored, so code that still passes them compiles and signs in through CODEWRX. Players keep their
+accounts, saves and scores, because the player ID (`discord:<Discord id>`) is the same. The Game Backend's kit must be
+at version 9 for CODEWRX sign-in (`refused` `updateRequired` otherwise; update it from the panel's **Overview**).
 
 You need your own Discord application for one thing only: a
-[Discord Activity](#signinclientwithdiscordactivitycode). A game that used its own application before CODEWRX sign-in
-existed keeps using it until you switch it in the panel; players keep their accounts either way, because the player ID
-is the same.
+[Discord Activity](#signinclientwithdiscordactivitycode).
 
 ### `signIn(client).withDiscordActivity(code)`
 
@@ -389,6 +403,9 @@ Signs the player in inside a Discord Activity. Pass the `code` that the Discord 
 returned; the Game Backend exchanges it with Discord and the client turns the answer into a session. The game brings
 its own Embedded App SDK — the Discord Game Client does not include it. An Activity always runs under your own Discord
 application and needs a Game Backend; CODEWRX sign-in is never used inside one.
+
+To set one up, create your own Discord application in the Discord Developer Portal, then paste its Client ID and Client
+Secret, and map the Activity's URL, under **Advanced: Discord Activity** in the App Builder's **Game Services** panel.
 
 | Answer | When |
 |---|---|
@@ -544,7 +561,7 @@ void showCurrentPlayer();
 ## Access
 
 The access part answers one question: may this player play this game? The developer picks the game's play mode in
-the App Builder's Game Backend panel (*Who can play*), and the backend checks it on every call.
+the App Builder's Game Services panel (*Who can play*), and the backend checks it on every call.
 
 ```ts
 import { access } from '@codewrx/discord-game-client/access';
@@ -694,7 +711,7 @@ group of friends. This recipe sets the game up in the App Builder, then gates th
 
 ### 1. Set it up in the App Builder
 
-1. Open the project, choose **Backend** in the ⋯ project menu and set up Discord sign-in in **Sign-in**. Until it is Ready, **Discord
+1. Open the project, choose **Game Services** in the ⋯ project menu and set up Discord sign-in in **Sign-in**. Until it is Ready, **Discord
    Player** and **Discord Invite Only** cannot be picked.
 2. In **Who can play**, add the Discord usernames of the people who may play, each with a note (*Playtester*,
    *Artist*). There are no exceptions: you need an entry too — type your own Discord username and press **Add me**.
@@ -1004,7 +1021,7 @@ Gives what the game's networking needs to join the game server, in one call:
 
 Hand it to the toolkit unchanged: `runner.startGame({ authToken, gameId, config: { serverUrl }, … })`. The game server
 checks the token against the game's Game Backend, so a player signed in to one game cannot join another. It does not
-matter how the player signed in — through CODEWRX sign-in or your own Discord application — the token is the Game
+matter how the player signed in — through CODEWRX sign-in or inside a Discord Activity — the token is the Game
 Backend's either way.
 
 Without a Game Backend the hand-over carries an empty token. A game server run with CODEWRX_API_KEY refuses it:
@@ -1624,7 +1641,7 @@ A slot is:
 | `revision` | Goes up by one with every write. Keep it: the next write passes it back. |
 | `updatedAt` | When the slot was last written (ISO 8601). |
 
-Each game has two limits, set in the App Builder's **Backend** panel: at most `max_save_slots` slots per player
+Each game has two limits, set in the App Builder's **Game Services** panel: at most `max_save_slots` slots per player
 (10 by default) and at most `max_save_bytes` per slot as JSON (256 KB by default).
 
 ### Revisions and conflicts
@@ -1851,7 +1868,7 @@ the same slot was saved on two devices, with [`saves(client)`](#game-client-save
 
 ### 1. Turn saves on in the App Builder
 
-1. Open the project, choose **Backend** in the ⋯ project menu and set up the Game Backend if it is not set up yet. **Saves** is one of its
+1. Open the project, choose **Game Services** in the ⋯ project menu and set up the Game Backend if it is not set up yet. **Saves** is one of its
    services; it is Ready once setup finishes.
 2. In **Saves**, set how many slots each player may have (10 by default) and how large one slot may be (256 KB by
    default). A write past either limit is refused `limitReached`.
@@ -2150,7 +2167,7 @@ invites itself; the friend joins the same Activity instance.
 Inside an Activity the game signs in with the code from the Embedded App SDK's `authorize`, maps the Game Backend's
 address through Discord's proxy with `patchUrlMappings`, then reads the player's friends and opens the invite dialog.
 In the Discord Developer Portal, add the URL mapping `/supabase` → `<ref>.supabase.co` that the App Builder's
-**Backend** panel lists. The player has the same account, saves and scores as in the browser.
+**Game Services** panel lists. The player has the same account, saves and scores as in the browser.
 
 ```ts
 // activity-sign-in.ts — a game running as a Discord Activity: route the Game Backend through Discord's proxy, ask Discord
@@ -2681,22 +2698,67 @@ A board lives in one of two homes, and the same calls serve both:
 
 | Board | Where it lives | What it is |
 |---|---|---|
-| Simple | CODEWRX Player Services | Ready from the first day, with nothing to set up: a new game starts with one, `high-scores`. Always Casual, never reset, at most 5 a game. The player signs in through CODEWRX sign-in. |
+| Simple | CODEWRX Player Services | Ready from the first day, with nothing to set up: a game made from a starter lists one, `high-score` (*High score*); a game with no list gets the automatic `high-scores`. Always Casual, never reset, at most 5 a game. The player signs in through CODEWRX sign-in. |
 | Custom | Your Game Backend | Every rule on this page: Casual or Competitive, seasons and resets, as many as you need. |
 
-Both are made in the App Builder's **Backend ▸ Leaderboards** section. A board ID lives in one place: the panel
-refuses a simple board whose ID a custom board uses, and the other way round. `listBoards()` marks each board with
+Simple boards are listed in the game's settings file as `defaultLeaderboards` (below), or made in the App Builder's
+**Game Services ▸ Leaderboards** section. Custom boards are made in that section. A board ID lives in one place: the App
+Builder refuses a simple board whose ID a custom board uses, and the other way round. `listBoards()` marks each board with
 its `home`, and every other call finds the board's home by itself — the game never chooses. If an ID ever exists in
 both, the Game Backend's board is the one the game sees. Custom boards keep working while CODEWRX cannot be reached,
 and a score for a simple board posted meanwhile waits on the device.
 
-Posting to a simple board needs a sign-in through CODEWRX. A game whose Game Backend signs players in with
-[its own Discord application](#game-client-sign-in) can read simple boards, and its
-players post to custom boards only.
+Posting to a simple board needs a sign-in through CODEWRX, which every browser sign-in is since 3.2.0. A player
+signed in inside a [Discord Activity](#game-client-sign-in) can read simple boards and
+posts to custom boards only.
+
+### Default leaderboards in the settings file
+
+A game lists its simple boards in `src/config/game-backend.json`, and the App Builder makes them on CODEWRX Player
+Services by itself: when the project opens, when the list changes, and before the game is published. No Game
+Backend, no Supabase, no panel:
+
+```json
+"defaultLeaderboards": [
+  { "boardId": "arcade-high", "name": "Arcade" },
+  { "boardId": "rush-high", "name": "Level Rush" },
+  { "boardId": "fastest-clear", "name": "Fastest clear", "sortOrder": "low", "scoreFormat": "time", "minimumScore": 1000 }
+]
+```
+
+| Field | What it is |
+|---|---|
+| `boardId` | Required. Lowercase letters and digits joined by single dashes, at most 64 characters. The game posts and reads by it. |
+| `name` | Required. The name players see, 1 to 100 characters. |
+| `sortOrder` | `"high"` (default): a bigger score ranks first. `"low"`: a smaller one does (times, strokes). |
+| `scoreFormat` | `"number"` (default) or `"time"` (milliseconds). |
+| `keep` | Which score stands for a player: `"best"` (default), `"latest"`, or `"total"` (the sum of every post). |
+| `minimumScore`, `maximumScore` | The lowest and highest score the board takes. Missing or `null`: no limit. |
+
+The rules of the list:
+
+- **At most five.** A longer list is refused whole. Competitive boards, seasons, resets and more than five boards
+  are custom boards, in a Game Backend. An entry with `"kind": "competitive"` or a `reset` is refused and says so.
+- **The starters list `high-score`.** A game made from a starter ships `[{ "boardId": "high-score", "name": "High score" }]`: post to `high-score` and it works, or replace it with your own boards.
+- **`high-scores` makes room.** Every new game also gets the automatic `high-scores`. When the list does not name it and it has
+  no scores, it is archived, so five listed boards fit. List it to keep it.
+- **Nothing is deleted.** Taking a board out of the list leaves the board and its scores; archive it in
+  **Game Services ▸ Leaderboards** when it should go.
+- **Scores keep their meaning.** A board's rules (`sortOrder`, `scoreFormat`, `keep`, the limits) change only while
+  it has no scores. Once it has some, a different rule in the list is reported in **Game Services ▸ Leaderboards** and the
+  board keeps its rules; give the board a new ID instead. A new `name` always applies.
+- **One bad entry blocks nothing.** Each refused entry is reported by its ID, and the others are made.
+- **A missing or empty list changes nothing**: the game keeps the boards it has.
+
+A board made or edited in **Game Services ▸ Leaderboards** is written into the list when the file has one, and a listed
+board archived there is taken out, so the file and the boards agree.
+
+The boards live on the App Builder that opened the project: a local App Builder keeps its own. Open the project on
+codewrx.ai, or publish it from there, and the same list makes the same boards there.
 
 ### Casual and Competitive boards
 
-Each custom board, set up in the App Builder's **Backend** panel, is one of two kinds (a simple board is always
+Each custom board, set up in the App Builder's **Game Services** panel, is one of two kinds (a simple board is always
 `casual`):
 
 | Kind | Who posts | Use it for |
@@ -2711,7 +2773,7 @@ the game server confirms.*). The game server sends those scores to the Game Back
 
 After a match, the game (or the room's code on the server) sends each player's result to the game server, which checks
 that the player was in that match and passes the score on to the Game Backend. The game's entry on the game server
-needs a score key, which the **Backend** panel's Leaderboards section gives you.
+needs a score key, which the **Game Services** panel's Leaderboards section gives you.
 
 ```ts
 const response = await fetch(`${gameServerUrl}/game-server/scores/confirm`, {
@@ -2970,7 +3032,7 @@ and where the player stands — and keeps a time posted while offline until it c
 
 ### 1. Make the board in the App Builder
 
-1. Open the project, choose **Backend** in the ⋯ project menu and set up the Game Backend if it is not set up yet. **Leaderboards** is one
+1. Open the project, choose **Game Services** in the ⋯ project menu and set up the Game Backend if it is not set up yet. **Leaderboards** is one
    of its services.
 2. In **Leaderboards**, add a board: ID `lap-time`, sort **Low** (a smaller time is better), format **Time**, keep
    **Best**, reset **Weekly**, kind **Casual**, and a range that rules out impossible times (a minimum lap of 20 s,
@@ -3279,7 +3341,7 @@ void loadBoards().then(showPickedBoard);
 
 The shop part lists the game's products, opens Xsolla's Pay Station so the player can buy one, and reads what the
 player owns. It needs the Game Backend's **Shop** service, set up with your own Xsolla account in the App Builder's
-**Backend** panel.
+**Game Services** panel.
 
 ```ts
 import { shop } from '@codewrx/discord-game-client/shop';
@@ -3516,7 +3578,7 @@ reload. It uses [`shop(client)`](#game-client-shop).
 
 ### 1. Set up the shop in the App Builder
 
-1. Open the project, choose **Backend** in the ⋯ project menu and set up the Game Backend if it is not set up yet.
+1. Open the project, choose **Game Services** in the ⋯ project menu and set up the Game Backend if it is not set up yet.
 2. In **Shop**, follow the Xsolla checklist: your own Xsolla account, a project, an API key, and the payment address
    the panel shows. The shop starts in test mode.
 3. In **Products**, add what the game sells — for example an item `gold-kart` for 1.99 USD and a bundle
@@ -3675,7 +3737,7 @@ product with Xsolla's test cards, watch it arrive in the game and refund it, wit
 
 ### Before the first test
 
-1. Open the project, choose **Backend** in the ⋯ project menu, open **Shop**, and follow its Xsolla checklist: open an Xsolla account, create
+1. Open the project, choose **Game Services** in the ⋯ project menu, open **Shop**, and follow its Xsolla checklist: open an Xsolla account, create
    a project, create an API key and paste it with the project ID, put the payment address the panel shows into
    Xsolla, and paste Xsolla's secret for it back into the panel. Each step ticks itself once it works.
 2. Add a product in **Products** — for example an item `gold-kart` for 1.99 USD. The panel creates it in Xsolla too.
@@ -3749,7 +3811,7 @@ keys, the products and the payment address itself, and warns about a free Supaba
 
 ### Your sign-in
 
-- [ ] Your own domain is in **Backend ▸ Sign-in**. A game published on `codewrx.games` is on the list by itself; a
+- [ ] Your own domain is in **Game Services ▸ Sign-in**. A game published on `codewrx.games` is on the list by itself; a
       game on any other address signs players in only after you add that address there.
 
 ### Your Game Backend
@@ -3812,7 +3874,7 @@ instead of Discord. The player is not sent back to the game.
 server on `http://localhost:5173` or `http://localhost:4173`, and the game's published address on `codewrx.games` are
 allowed by themselves. Any other address — your own domain, another port — is not, until you add it.
 
-**What to do.** In the App Builder, open the project's **Backend ▸ Sign-in** section and add the address
+**What to do.** In the App Builder, open the project's **Game Services ▸ Sign-in** section and add the address
 (`https://play.example.com`). Only its origin counts, so one entry covers every page of the site. Then press the
 sign-in button again.
 
@@ -3824,7 +3886,7 @@ sign-in button again.
 **Why.** With a Game Backend, a CODEWRX sign-in ends by signing the player in to the backend, which needs the backend's
 kit at version 9. The backend in your Supabase project is older.
 
-**What to do.** Open the Game Backend panel's **Overview** and update the backend, as in
+**What to do.** Open the Game Services panel's **Overview** and update the backend, as in
 [Calls answer `updateRequired`](#calls-answer-updaterequired). Players who are already signed in stay signed in
 meanwhile, and nothing in the game has to change.
 
@@ -3845,7 +3907,7 @@ does not include the Embedded App SDK; the game brings its own.
 ### The game server refuses signed-in players (legacy JWT keys)
 
 **What you see.** Players sign in, but joining a room answers `refused` `signInRequired`, and the game server's log
-says `supabaseLegacyKeys` with *Move this Supabase project to signing keys*. The Game Backend panel shows the
+says `supabaseLegacyKeys` with *Move this Supabase project to signing keys*. The Game Services panel shows the
 **Multiplayer** service as *Needs attention* with the action *Move to signing keys*.
 
 **Why.** The Supabase project still signs its sign-ins with the old shared secret (legacy JWT keys). The game server
@@ -3864,7 +3926,7 @@ now.*
 
 **Why.** The Game Backend's services are offline. They need an active codewrx monthly plan: when a plan ends, the
 services keep working for a 14-day notice period, then go offline for every game of that developer. The App Builder and
-the Game Backend panel warn before that happens, with the date and how to renew.
+the Game Services panel warn before that happens, with the date and how to renew.
 
 **What to do.** As the developer, renew the codewrx plan; the services come back without anything to set up again. In
 the game, treat `backendOffline` as "play offline": keep the game playable, show the message, and do not retry in a
@@ -3878,9 +3940,35 @@ update. Try again later.*
 **Why.** The game uses a newer Discord Game Client than the Game Backend set up in the developer's Supabase project. The parts
 that still fit keep working; the call that needs the newer backend is refused.
 
-**What to do.** Open the project's Game Backend panel. The **Overview** shows the service as *Update available*, with
+**What to do.** Open the project's Game Services panel. The **Overview** shows the service as *Update available*, with
 the installed and the latest version, and its **Next step** button opens the section that updates it. Nothing in the
 game has to change.
+
+### Posting to a listed board answers `notFound`
+
+**What you see.** `leaderboards(client).post('rush-high', score)` answers `refused` `notFound`, though
+`defaultLeaderboards` in `src/config/game-backend.json` lists `rush-high`.
+
+**Why.** The App Builder makes the listed boards on CODEWRX when the project opens, when the list changes, and before
+publishing. A board is missing when that has not happened yet on this App Builder (a project made on a local App
+Builder and opened on codewrx.ai for the first time), or when the entry was refused: a bad ID or name, a
+`"kind": "competitive"` or `reset`, more than five boards, or a sixth board that would not fit beside boards that
+are not archived.
+
+**What to do.** Open **Game Services ▸ Leaderboards**: a refused entry is reported there by its ID, with why. Fix the entry
+and save the file; the board is made within a second. In the game, keep the player's best on the device after a
+`notFound`, as after any refusal.
+
+### A listed board keeps its old rules
+
+**What you see.** You changed `sortOrder`, `scoreFormat`, `keep` or a limit of a board in `defaultLeaderboards`, and
+**Game Services ▸ Leaderboards** says the board already has scores, so its rules were not changed.
+
+**Why.** Changing a board's rules after players posted to it would rank every score already on it differently. The
+rules of a board change only while it has no scores.
+
+**What to do.** Give the board a new `boardId` (and post to the new ID), or change the rules in **Game Services ▸
+Leaderboards** knowing what it does to the scores there.
 
 ### A popup is blocked
 
@@ -3907,7 +3995,7 @@ list. Each game has its own list; another project's list never lets anyone in. A
 entry to their Discord account, so a different account with the same username is refused too. The developer needs an
 entry as well — there are no exceptions.
 
-**What to do.** In the Game Backend panel's **Who can play** section, add the player's Discord username (and your own
+**What to do.** In the Game Services panel's **Who can play** section, add the player's Discord username (and your own
 with **Add me**). When a player has moved to a new Discord account, press **Free** on their entry so their next sign-in
 locks it again. In the game, show the message and offer to sign in with another Discord account, as the
 [Invite Only recipe](#game-client-recipe-invite-only-game) does.
@@ -3941,8 +4029,8 @@ This page moves every call, one by one.
   upgrade the server.
 - **Bring the data over first.** The game server's admin console or command line exports the game's boards, seasons,
   scores, products, paid orders and what each player owns to one file; open that file in the App Builder's
-  **Backend** panel. Players find their scores and purchases again when they sign in with the same Discord account.
-- **Set up the services.** Turn on **Leaderboards** and **Shop** in the **Backend** panel, and give the shop your
+  **Game Services** panel. Players find their scores and purchases again when they sign in with the same Discord account.
+- **Set up the services.** Turn on **Leaderboards** and **Shop** in the **Game Services** panel, and give the shop your
   Xsolla keys there. Without them every call answers `refused` `notConfigured`.
 
 ### What changed for every call
@@ -4073,20 +4161,17 @@ Babylon Toolkit's networking does, with the address and the player's token the c
 
 | File | What it does |
 |---|---|
-| `src/config/game-backend.json` | The game's public settings. Empty until you set up the project's Game Backend (Backend, beside Media, in the App Builder), which fills it in. |
-| `src/config/gameClient.ts` | Exports `gameClient`: the game's one client, or `null` while the game has no Game Backend and CODEWRX sign-in is off. Import it wherever the game needs a part. |
+| `src/config/game-backend.json` | The game's public settings, and the only source of the client's: the game's CODEWRX key (written when the project opens), the `enabled` switch, its default leaderboards, and the Game Backend's settings once you set one up (Backend, beside Media, in the App Builder). |
+| `src/config/gameClient.ts` | Exports `gameClient`: the game's one client, or `null` while `"enabled": false` turns CODEWRX game services off. Import it wherever the game needs a part. |
 | `src/components/SampleOnlineMenu.tsx` | A sample online menu over the game: sign in, save, post a score, buy a test item, join a room. `app.tsx` loads it only when `gameClient` is not `null`. |
-| `src/components/PlayerSignIn.tsx` | The default sign-in button and player chip, bottom right, shown on every page but the game while CODEWRX sign-in is on. Signed in, it shows the player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. |
-| `ENABLED_CODEWRX_SIGN_IN` | On or off for CODEWRX sign-in: `true` or `false`, case and spaces ignored. The environment variable wins, else `CODEWRX_SIGN_IN_DEFAULT` in `src/config/codewrx.ts`. Off by default. |
+| `src/components/PlayerSignIn.tsx` | The default sign-in button and player chip, bottom right, shown on every page but the game while the game signs in with CODEWRX. Signed in, it shows the player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. |
 | `package.json` | The dependency `@codewrx/discord-game-client`. |
 
-CODEWRX sign-in is off by default, and then the sign-in button is not loaded. Off, the client gets no game key and signs
-players in with your own Discord application: without a Game Backend `gameClient` is `null`, the sample menu is not
-loaded, and nothing is sent. On, the client gets the project's game key, so players sign in through CODEWRX (unless the
-Backend ▸ Sign-in section chose your own application) and the sign-in button shows with or without a Game Backend.
+CODEWRX sign-in is on as soon as the App Builder writes the project's game key into `src/config/game-backend.json`
+(`playerServices`), the first time the project opens. Players then sign in through CODEWRX and the sign-in button
+shows, with or without a Game Backend. `"enabled": false`, the first field of the same file, turns CODEWRX game services off: `gameClient` is `null`, the sign-in button and the sample menu are not loaded, and nothing is sent, so you build your own services. A missing `enabled` reads as on. The settings file is
+the only place the client's settings come from.
 
-To turn it on, set `ENABLED_CODEWRX_SIGN_IN=true` in `.env` (see `.env.example`) or in the build's environment. In the
-App Builder `.env` files are not saved, so set `CODEWRX_SIGN_IN_DEFAULT = true` in `src/config/codewrx.ts` instead.
 
 ```ts
 import { gameClient } from './config/gameClient';
@@ -4314,22 +4399,19 @@ Toolkit's networking does, with the address and the player's token the client ha
 
 | File | What it does |
 |---|---|
-| `src/config/game-backend.json` | The game's public settings. Empty until you set up the project's Game Backend (Backend, beside Media, in the App Builder), which fills it in. |
-| `src/config/gameClient.ts` | Exports `gameClient`: the game's one client, or `null` while the game has no Game Backend and CODEWRX sign-in is off. Import it wherever the game needs a part. |
+| `src/config/game-backend.json` | The game's public settings, and the only source of the client's: the game's CODEWRX key (written when the project opens), the `enabled` switch, its default leaderboards, and the Game Backend's settings once you set one up (Backend, beside Media, in the App Builder). |
+| `src/config/gameClient.ts` | Exports `gameClient`: the game's one client, or `null` while `"enabled": false` turns CODEWRX game services off. Import it wherever the game needs a part. |
 | `src/components/SampleOnlineMenu.tsx` | A sample online menu over the game: sign in, save, post a score, buy a test item, join a room. `app.tsx` loads it only when `gameClient` is not `null`. |
 | `src/three/classes/NetworkGameMode.ts` | The networked sample. With a Game Backend it joins with the client's hand-over; without one, the local game server (`npm run game-server`). |
-| `src/components/PlayerSignIn.tsx` | The default sign-in button and player chip, bottom right, shown on every page but the game while CODEWRX sign-in is on. Signed in, it shows the player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. |
-| `ENABLED_CODEWRX_SIGN_IN` | On or off for CODEWRX sign-in: `true` or `false`, case and spaces ignored. The environment variable wins, else `CODEWRX_SIGN_IN_DEFAULT` in `src/config/codewrx.ts`. Off by default. |
+| `src/components/PlayerSignIn.tsx` | The default sign-in button and player chip, bottom right, shown on every page but the game while the game signs in with CODEWRX. Signed in, it shows the player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. |
 | `package.json` | The dependency `@codewrx/discord-game-client`. |
 
-CODEWRX sign-in is off by default, and then the sign-in button is not loaded. Off, the client gets no game key and signs
-players in with your own Discord application: without a Game Backend `gameClient` is `null`, the sample menu is not
-loaded, and nothing is sent. On, the client gets the project's game key, so players sign in through CODEWRX (unless the
-Backend ▸ Sign-in section chose your own application) and the sign-in button shows with or without a Game Backend.
+CODEWRX sign-in is on as soon as the App Builder writes the project's game key into `src/config/game-backend.json`
+(`playerServices`), the first time the project opens. Players then sign in through CODEWRX and the sign-in button
+shows, with or without a Game Backend. `"enabled": false`, the first field of the same file, turns CODEWRX game services off: `gameClient` is `null`, the sign-in button and the sample menu are not loaded, and nothing is sent, so you build your own services. A missing `enabled` reads as on. The settings file is
+the only place the client's settings come from.
 Without a Game Backend the networked sample joins the local game server exactly as before.
 
-To turn it on, set `ENABLED_CODEWRX_SIGN_IN=true` in `.env` (see `.env.example`) or in the build's environment. In the
-App Builder `.env` files are not saved, so set `CODEWRX_SIGN_IN_DEFAULT = true` in `src/config/codewrx.ts` instead.
 
 ### The sample menu
 
@@ -4519,11 +4601,10 @@ It puts the client and every part on `window.CodewrxGameClient`: `createGameClie
 
 The pages of every codewrx template (BabylonJS, ThreeJS, Phaser, Unity, Unreal and Generic Engine) already have a
 sign-in button: `src/components/PlayerSignIn.tsx`, bottom right on every page but the game. Signed in, it shows the
-player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. It shows only
-while CODEWRX sign-in is on: `ENABLED_CODEWRX_SIGN_IN` (`true` or `false`) in the environment, else
-`CODEWRX_SIGN_IN_DEFAULT` in `src/config/codewrx.ts`. It is off by default; then the template's client gets no game key,
-and without a Game Backend it is `null` and nothing is sent. In the App Builder `.env` files are not saved, so set
-`CODEWRX_SIGN_IN_DEFAULT = true` there.
+player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. It shows while the game signs in
+with CODEWRX: from the first time the project opens, when the App Builder writes the game's key into
+`src/config/game-backend.json`. `"enabled": false`, the first field of that file, turns CODEWRX game services off; then the template's client is
+`null`, the button is not shown and nothing is sent. A missing `enabled` reads as on.
 
 ### The sample page
 
@@ -4721,20 +4802,17 @@ itself, and the page needs nothing but its Game Backend settings.
 
 | Where | What it does |
 |---|---|
-| Template `src/config/game-backend.json` and `src/config/gameClient.ts` | The game's public settings and its one client, `null` while the project has no Game Backend (Backend, beside Media, in the App Builder) and CODEWRX sign-in is off. |
+| Template `src/config/game-backend.json` and `src/config/gameClient.ts` | The game's public settings and its one client, `null` while `"enabled": false` turns CODEWRX game services off. |
 | Template `src/messaging/GameClientBridge.ts` | `startGameClientBridge(bus, gameClient)`, started by `src/unity/system/unity.tsx` with the frame's bus. It answers the game's calls and forwards the client's events. |
-| Template `src/components/PlayerSignIn.tsx` | The default sign-in button and player chip, bottom right, shown on every page but the game while CODEWRX sign-in is on. Signed in, it shows the player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. It uses the client the bridge serves, so a sign-in from the chip reaches the game as `signedIn`, and a sign-in from the game updates the chip. |
-| Template `ENABLED_CODEWRX_SIGN_IN` | On or off for CODEWRX sign-in: `true` or `false`, case and spaces ignored. The environment variable wins, else `CODEWRX_SIGN_IN_DEFAULT` in `src/config/codewrx.ts`. Off by default. |
+| Template `src/components/PlayerSignIn.tsx` | The default sign-in button and player chip, bottom right, shown on every page but the game while the game signs in with CODEWRX. Signed in, it shows the player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. It uses the client the bridge serves, so a sign-in from the chip reaches the game as `signedIn`, and a sign-in from the game updates the chip. |
 | Package `com.codewrx.webmessagebus`, `Runtime/CodewrxGameClient.cs` | `CodewrxGameClient.Call(part, method, params arguments)` and the `EventReceived` event. |
 | Test project `Assets/Samples/GameClientSample/` | The sample: `GameClientSampleMenu` (sign in, save, post a score, buy a test item, join a room) and `Editor/GameClientSampleSceneBuilder`, which makes its scene. |
 
-CODEWRX sign-in is off by default, and then the sign-in button is not shown. Off, the page's client gets no game key and
-signs players in with your own Discord application: without a Game Backend the client is `null` and every call answers
-`refused` `notConfigured`, so a game can ship its online menu before the backend exists. On, the client gets the
-project's game key, so sign-in and leaderboards work through CODEWRX with or without a Game Backend.
+CODEWRX sign-in is on as soon as the App Builder writes the project's game key into `src/config/game-backend.json`
+(`playerServices`), the first time the project opens: sign-in and leaderboards work through CODEWRX with or without a
+Game Backend, and the sign-in button shows. `"enabled": false`, the first field of the same file, turns CODEWRX game services off: the client is `null`, the sign-in button is not shown, and every call answers `refused` `notConfigured`, so you build your own services. A missing `enabled` reads as on. The settings file is the
+only place the client's settings come from.
 
-To turn it on, set `ENABLED_CODEWRX_SIGN_IN=true` in `.env` (see `.env.example`) or in the build's environment. In the
-App Builder `.env` files are not saved, so set `CODEWRX_SIGN_IN_DEFAULT = true` in `src/config/codewrx.ts` instead.
 
 ### Calling the client
 
@@ -4814,19 +4892,16 @@ never talks to Supabase itself.
 
 | Where | What it does |
 |---|---|
-| Template `src/config/game-backend.json` and `src/config/gameClient.ts` | The game's public settings and its one client, `null` while the project has no Game Backend (Backend, beside Media, in the App Builder) and CODEWRX sign-in is off. |
+| Template `src/config/game-backend.json` and `src/config/gameClient.ts` | The game's public settings and its one client, `null` while `"enabled": false` turns CODEWRX game services off. |
 | Template `src/messaging/GameClientBridge.ts` | `startGameClientBridge(bus, gameClient)`, started by `src/unreal/system/unreal.tsx` with the frame's bus. It answers the game's calls and forwards the client's events. |
-| Template `src/components/PlayerSignIn.tsx` | The default sign-in button and player chip, bottom right, shown on every page but the game while CODEWRX sign-in is on. Signed in, it shows the player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. It uses the client the bridge serves, so a sign-in from the chip reaches the game as `signedIn`, and a sign-in from the game updates the chip. |
-| Template `ENABLED_CODEWRX_SIGN_IN` | On or off for CODEWRX sign-in: `true` or `false`, case and spaces ignored. The environment variable wins, else `CODEWRX_SIGN_IN_DEFAULT` in `src/config/codewrx.ts`. Off by default. |
+| Template `src/components/PlayerSignIn.tsx` | The default sign-in button and player chip, bottom right, shown on every page but the game while the game signs in with CODEWRX. Signed in, it shows the player's avatar and name; its menu has High scores (the top 5 of the game's first board) and Sign out. It uses the client the bridge serves, so a sign-in from the chip reaches the game as `signedIn`, and a sign-in from the game updates the chip. |
 | Plugin `UnrealToolkit`, `CodewrxGameClient.h` / `.cpp` | `UCodewrxGameClient`, a game instance subsystem: the `Call` node and the `On Game Client Event` event. |
 
-CODEWRX sign-in is off by default, and then the sign-in button is not shown. Off, the page's client gets no game key and
-signs players in with your own Discord application: without a Game Backend the client is `null` and every call answers
-`refused` `notConfigured`. On, the client gets the project's game key, so sign-in and leaderboards work through CODEWRX
-with or without a Game Backend.
+CODEWRX sign-in is on as soon as the App Builder writes the project's game key into `src/config/game-backend.json`
+(`playerServices`), the first time the project opens: sign-in and leaderboards work through CODEWRX with or without a
+Game Backend, and the sign-in button shows. `"enabled": false`, the first field of the same file, turns CODEWRX game services off: the client is `null`, the sign-in button is not shown, and every call answers `refused` `notConfigured`, so you build your own services. A missing `enabled` reads as on. The settings file is the
+only place the client's settings come from.
 
-To turn it on, set `ENABLED_CODEWRX_SIGN_IN=true` in `.env` (see `.env.example`) or in the build's environment. In the
-App Builder `.env` files are not saved, so set `CODEWRX_SIGN_IN_DEFAULT = true` in `src/config/codewrx.ts` instead.
 
 ### Calling the client
 
