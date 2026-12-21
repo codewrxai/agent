@@ -778,9 +778,9 @@ export function startDedicatedSession(context: DedicatedServerContext): Promise<
 ```
 
 The ThreeTemplate ships this path: its module is `StarterProjects/ThreeTemplate/server/dedicated-session.ts`, sharing
-`src/three/classes/NetworkSampleConfig.ts` with the browser game; `npm run build:server` bundles it (`vite build --ssr`)
-into the git-ignored dist-server folder; `npm run game-server` builds it and starts the server with the on-demand
-scene `three-sample`; players open `/play?mode=NetworkGameMode&net=dedicated`.
+`src/three/classes/NetworkSampleConfig.ts` with the browser game; `npm run build:server` bundles it (`vite build --ssr`,
+`server/vite.server.config.ts`) into the git-ignored dist-server folder; `npm run game-server` builds it and starts the
+server (`server/start-game-server.mjs`) with the on-demand scene `three-sample`; players open `/play?mode=NetworkGameMode&net=dedicated`.
 
 Limits:
 

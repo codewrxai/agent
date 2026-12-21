@@ -92,7 +92,7 @@ development, `/play?mode=<GameMode>` starts any registered game mode. The templa
 | `src/phaser/classes/DefaultGameMode.ts` | The sample game and the Blank Canvas starting point: a top-down `SceneController` with Arcade Physics, gems, a following camera, a score, pause and `demo:ping` |
 | `src/phaser/classes/PlayerMover.ts` | The sample `ScriptComponent`: moves its game object's Arcade body from the arrow keys or WASD (`speed` property) |
 | `src/phaser/classes/NetworkGameMode.ts`, `NetworkPlayer.ts`, `NetworkSampleConfig.ts` | The networked sample (§5b) |
-| `scripts/start-game-server.mjs` | `npm run game-server`: the local Discord Game Server for the networked sample |
+| `server/start-game-server.mjs`, `server/dedicated-session.ts`, `server/vite.server.config.ts` | **The game server's folder** — everything server-side lives in `server/`: the launcher (`npm run game-server`, the local Discord Game Server for the networked sample), the dedicated session module and its Node build (`npm run build:server`). Add server-side code here, never in `tools/` or `src/` |
 | `src/phaser/globals.ts` | The engine-free `GameManager`: `EventBus` (the toolkit's shared bus), `GlobalState`, `NavigateTo`, `PostProgressStatus`, `DebugState` (development), storage helpers |
 | `src/phaser/mount.tsx` | `PhaserMount`: the SSR-safe lazy mount for other hosts (Next.js, TanStack Start, Remix) |
 | `src/routing/router.tsx`, `src/routing/adapter.tsx` | The `/play` route (`PlayRoute`, keyed by the `SceneLoad` generation) and the React Router navigation adapter |
@@ -364,7 +364,7 @@ const result: StartGameResult = await runner.startGame({
 if (result.ok) runner.spawn(PLAYER_PREFAB_GUID, SPAWN_POSITION, 0, runner.localPlayer);
 ```
 
-The networked sample: `npm run game-server` (`scripts/start-game-server.mjs`) runs the Discord Game Server locally
+The networked sample: `npm run game-server` (`server/start-game-server.mjs`) runs the Discord Game Server locally
 with a test sign-in for the game id `phaser-template` and prints two `/play?mode=NetworkGameMode&token=…` URLs (Shared)
 and two with `&net=dedicated` (dedicated server), on `http://localhost:5173` (set `PLAY_ORIGIN`
 when the dev server runs elsewhere); open both, each in a visible tab — a hidden tab stops its game loop. `NetworkGameMode` (a `DefaultGameMode` subclass) creates a `NetworkRunner` and starts a **Shared** session, or
@@ -394,7 +394,7 @@ The same game mode runs in both places, so its `createScene` follows the headles
   way and `NetworkTransform` replicates the result.
 
 In the template: `/play?mode=NetworkGameMode&net=dedicated` joins the dedicated session `phaser-template-dedicated`
-(without `net=dedicated` it stays Shared); `npm run game-server` first runs `npm run build:server` (Vite bundles
+(without `net=dedicated` it stays Shared); `npm run game-server` first runs `npm run build:server` (`server/vite.server.config.ts`: Vite bundles
 `server/dedicated-session.ts` into the git-ignored `dist-server/`, with `jsdom` and `phaser` left external — `jsdom` is
 a development dependency) and then starts the server with the on-demand scene `phaser-sample` (`sceneRoot`
 `public/maps/`, `sceneFile` `sample-arena.json`, a walled arena the browser draws and the server collides against). The

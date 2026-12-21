@@ -204,8 +204,9 @@ scene's `sessionModule` names a local ES module whose `startDedicatedSession(con
 from `@threejs-toolkit/next/headless` (Node only), which loads the `.glb` headless (textures stripped) and starts a
 `GameMode.Server` runner; browsers join as `GameMode.Client`. In the template: `/play?mode=NetworkGameMode&net=dedicated`
 joins the dedicated session (without `net=dedicated` it stays Shared), `npm run game-server` first runs
-`npm run build:server` (bundles `server/dedicated-session.ts` into the git-ignored dist-server folder) and then starts
-the server with the on-demand scene `three-sample`. The module and the page share `src/three/classes/NetworkSampleConfig.ts`
+`npm run build:server` (`server/vite.server.config.ts` bundles `server/dedicated-session.ts` into the git-ignored
+dist-server folder) and then starts the server (`server/start-game-server.mjs`) with the on-demand scene `three-sample`.
+Everything server-side lives in `server/`; add server code there, never in `tools/` or `src/`. The module and the page share `src/three/classes/NetworkSampleConfig.ts`
 (input definition, runtime prefabs, classes), so their prefab tables match. Limits — local module files only, `.glb`
 only, no physics engine on the server unless the module supplies a `NetworkPhysicsAdapter` — and the context contract
 are in `networking.md` §11.1.
