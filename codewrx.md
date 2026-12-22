@@ -1,6 +1,6 @@
 # CODEWRX — 3D App Builder
 
-AI app builders like Lovable, Bolt, Replit and Base44 proved that anyone can describe software in plain English and get working software back. The Babylon Toolkit 3D App Builder does that for **real 3D games** — because underneath the AI sits a professional, Unity-style game framework instead of a blank page.
+AI app builders like Lovable, Bolt, Replit and Base44 proved that anyone can describe software in plain English and get working software back. The Babylon Toolkit 3D App Builder does that for **real 3D games** — because underneath the AI sits a professional, component-based game framework instead of a blank page.
 
 ---
 
@@ -20,11 +20,11 @@ The traditional engines don't solve this either. Unity and Unreal are real engin
 
 ## The Babylon Toolkit Framework
 
-The Babylon Toolkit is a **professional game development framework for the web**, built on BabylonJS — the Microsoft-backed open-source 3D engine. It brings the workflow that millions of game developers already know to the platform everyone already has: **Unity-style development, browser-native delivery.**
+The Babylon Toolkit is a **professional game development framework for the web**, built on BabylonJS — the Microsoft-backed open-source 3D engine. It brings the workflow that millions of game developers already know to the platform everyone already has: **Component-based development, browser-native delivery.**
 
 Three things make it different in kind, not degree:
 
-**1. Unity-style script components and lifecycle.** Game logic lives in small, reusable components attached to objects in the scene — the same mental model as Unity's MonoBehaviour, with the same lifecycle (`awake`, `start`, `update`, `destroy`). This is the most battle-tested architecture in game development, and the Toolkit implements it natively for the web.
+**1. Script components with a full lifecycle.** Game logic lives in small, reusable components attached to objects in the scene — the same mental model as Unity's MonoBehaviour, with the same lifecycle (`awake`, `start`, `update`, `destroy`). This is the most battle-tested architecture in game development, and the Toolkit implements it natively for the web.
 
 **2. Exported interactive glTF content.** Scenes and prefabs authored in the Unity Editor export as standard glTF files that carry their **behavior with them** — physics setup, attached components, tuned properties, animation state machines. An exported car is not a 3D model of a car; it is a *drivable car*. An exported character already walks, jumps, and animates. Content stops being "art someone still has to program" and becomes **working game functionality you can ship, sell, and remix**.
 
