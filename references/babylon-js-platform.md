@@ -176,7 +176,8 @@ AppTemplate ships the same game server setup as the three.js and Phaser starters
 
 - **The sample.** `/play?mode=NetworkGameMode` (development) or the online menu's **Join a room** opens
   `src/babylon/classes/NetworkGameMode.ts`. It loads `public/samples/network-arena/arenalevel.gltf`; the scene's project
-  bundle (`networkarena.js`) auto-loads from beside it. It loads `@colyseus/sdk` only now, starts the `NetworkRunner`
+  bundle (`networkarena.js`) auto-loads from beside it. It waits for `SceneManager.WhenSceneReady(scene)`, loads
+  `@colyseus/sdk` only now, starts the `NetworkRunner`
   (Shared; `&net=host|client`; `&net=dedicated`; `&token=` is read in development builds only), hides the stats
   overlay until F8, and shows a lost or refused connection on the notice banner (`NetworkNoticeBanner`). The arena's
   `ArenaLauncher` adopts that runner, sends WASD / arrow keys as input, spawns the players and despawns leavers;
@@ -192,5 +193,19 @@ AppTemplate ships the same game server setup as the three.js and Phaser starters
   Unity 6000.7 or later to export the components (an older editor silently drops them), and the exporter package must
   be installed normally or embedded: a `file:` reference to a package outside the project breaks the export's
   TypeScript step (its typings are not found).
+- **Start the runner after the scene's components exist.** When game code loads the level itself, `await
+  SceneManager.WhenSceneReady(scene)` between the import and `runner.startGame`. The import (and `scene.whenReadyAsync()`)
+  can resolve before the toolkit has created the level's `NetworkSettings`; the runner then has an empty prefab table and
+  the first spawn throws `prefab … is not in NetworkSettings.prefabContainers`, on about one load in sixteen.
+- **End the session with the scene.** Leaving `/play` inside the app disposes the scene without calling the game mode's
+  `destroy`, so a runner shut down only there keeps playing and its player stays on everyone else's screen. At the start
+  of `createScene`, return if `scene.isDisposed`, then `scene.onDisposeObservable.addOnce(() => this.leaveSession())`;
+  keep a `pagehide` listener for a closed tab. A player can also leave while `runner.startGame` is still joining, and a
+  `shutdown()` during the join leaves the runner playing: shut down only a runner whose `isRunning` is true, and after
+  `await runner.startGame(...)` call `await runner.shutdown()` if the player left meanwhile.
+- **Production builds** keep the page globals a script bundle reads (`window.TOOLKIT`, `window.BABYLON`,
+  `window.PROJECT`) through `vite-toolkit-globals.ts` in `vite.config.ts`. A project without that plugin plays exported
+  scenes in development but fails to load them once built: copy the file from AppTemplate and add
+  `toolkitGlobalsPlugin()` to its plugins.
 - **Building your own:** author the networked level and prefabs in your companion project (`networking.md` §4.1),
   keep your launcher adopting the session's runner (§11), and serve the export — never copy it (§2).
