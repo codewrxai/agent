@@ -70,6 +70,13 @@ testable anywhere. `/play?scene=/mock-game/index.html?nobridge=1` plays it as an
 `allowQueryParams`, `enableCustomOverlay`), the navigation-state contract and the `key={generation}` remount. Its
 `sceneUrl` is a scene URL of the export (§8).
 
+### Multiplayer
+
+Multiplayer on this game platform is Unreal's own networking (replication, its online subsystems, or any plugin the
+Unreal project builds in). The toolkit's networked game server (`networking.md` §11.2) is not used here: UnrealTemplate
+has no `server/` folder and no `npm run game-server`, and none is to be added. Player services and the room hand-over
+still come from the Discord Game Client (`game-client.md`), called through the bridge.
+
 ## 3. Add the plugin to an Unreal project
 
 The plugin is public: **https://github.com/codewrxai/UnrealToolkit**, folder `Plugins/UnrealToolkit` (UE 5.9 or newer,

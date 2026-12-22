@@ -795,6 +795,34 @@ Limits:
 - Server and browsers register the same runtime prefabs and input definition from one shared module, so the prefab
   table hash matches (otherwise `IncompatibleConfiguration`).
 
+### 11.2 The starter templates' game server setup
+
+Three starters ship the toolkit's networking, and all three ship one game server setup: AppTemplate (BabylonJS),
+ThreeTemplate and PhaserTemplate.
+
+| | AppTemplate | ThreeTemplate | PhaserTemplate |
+|---|---|---|---|
+| Launcher | `server/start-game-server.mjs` | the same file | the same file |
+| `npm run game-server` | starts the server (`node server/start-game-server.mjs`; no `build:server`) | builds the session module (`npm run build:server`), then starts the server | builds the session module (`npm run build:server`), then starts the server |
+| Dedicated scene | `babylon-sample`: the built-in Babylon path, `sceneRoot: "public/samples/network-arena/"`, `sceneFile: "arenalevel.gltf"`, `sessionModule: null` | `three-sample`: `sessionModule` `dist-server/dedicated-session.js` | `phaser-sample`: `sessionModule` `dist-server/dedicated-session.js` |
+| Sample | `NetworkGameMode` + the exported Network Arena (`ArenaLauncher`, `ArenaPlayer` in its project bundle) | `NetworkGameMode`, `NetworkSampleConfig`, `NetworkPlayer` | `NetworkGameMode`, `NetworkSampleConfig`, `NetworkPlayer`, `NetworkArena` |
+
+- The launcher is one file, identical in all three outside its marked template settings block
+  (`// ── Template settings ──` … `// ── End of template settings ──`: `GAME_ID`, `DEDICATED_SCENE` and
+  `REQUIRED_DEDICATED_FILE` — the game id, the dedicated scene and the file a dedicated join needs). It runs local test
+  sessions, prints two Shared and two dedicated play URLs (`/play?mode=NetworkGameMode&token=…`, the dedicated ones
+  with `&net=dedicated`, on `PLAY_ORIGIN`, default `http://localhost:5173`), and reads `CODEWRX_API_KEY` /
+  `CODEWRX_APP_URL` from the server environment only. The server refuses local test sessions under
+  `NODE_ENV=production`.
+- **All server-side code goes in `server/`**: never `tools/` (other Node helpers) and never `src/` (browser code).
+- AppTemplate's dedicated server runs the exported scene itself (§11's built-in path: `NullEngine` with Havok, no
+  session module): the arena's `ArenaLauncher` adopts the server's runner, and `ArenaPlayer.ts` calls
+  `setDefaultInputDefinition` at load. Its Unity source is the exporter's **Network Arena** sample (Package Manager ›
+  Babylon Toolkit › Samples › Network Arena › Import; `babylon-js-platform.md` §10).
+- **UnityTemplate, UnrealTemplate and WindowTemplate have no game server setup.** Their multiplayer is the engine's own
+  networking; never add a `server/` folder or `npm run game-server` there. A project made from them before 2026-12-20
+  may still list `build:server` / `game-server` scripts and `@codewrx/discord-game-server`: delete them.
+
 ---
 
 ## 12. Host migration
@@ -852,7 +880,8 @@ private async restartAfterHostMigration(oldRunner: NetworkRunner, token: HostMig
   `?fusionMode=&fusionSession=&fusionServer=&fusionStats=1&fusionToken=&fusionTransport=&fusionDedicatedScene=` from
   the page URL (`fusionServer` URL-encoded). Its scripts are game classes in the sample's own namespace: `MY.NetworkSampleKart`
   extends `TOOLKIT.NetworkBehaviour`, and `MY.NetworkSampleLauncher` is the launcher.
-  Start from it when building a networked vehicle or character.
+  Start from it when building a networked vehicle or character. The BabylonJS starter's own sample is the
+  exporter's **Network Arena** (§11.2): smaller, with no physics, and played by AppTemplate's `NetworkGameMode`.
 - **Common failures:**
 
 | Symptom | Cause |
@@ -945,11 +974,12 @@ Exact signatures for every class are in the toolkit typings (ESM `@babylonjs-too
 **A game's online services come in three layers, and the Discord Game Client
 ([`game-client.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/game-client.md)) is the one client
 of all three. Gameplay over the network goes through the toolkit (§2–§15).** A game uses only the layers it needs, and
-the first one is there from the first day with nothing to set up:
+the first one needs only its switch, `"enabled": true` in `src/config/game-backend.json` (every starter ships it `false`;
+[`game-online-services.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/game-online-services.md)):
 
 | Layer | What it gives the game | Who runs it |
 |---|---|---|
-| **CODEWRX Player Services** | Sign-in with Discord, and simple leaderboards. | CODEWRX, for every game. |
+| **CODEWRX Player Services** | Sign-in with Discord, and simple leaderboards. | CODEWRX, for every game that turns it on. |
 | **The Game Backend** | Profiles, custom and Competitive leaderboards, cloud saves, who can play, and the shop. | The developer, in their own Supabase project, set up in the App Builder's **Backend** panel. |
 | **The game server** | Multiplayer rooms, and voice rooms. | The developer, with their `CODEWRX_API_KEY` (§4.3). |
 
@@ -957,7 +987,7 @@ What the developer sets up depends on what the game uses:
 
 | The game uses | The developer sets up |
 |---|---|
-| Sign-in with Discord, a simple leaderboard | Nothing |
+| Sign-in with Discord, a simple leaderboard | Nothing but `"enabled": true` in the settings file |
 | Profiles, custom leaderboards, saves, who can play | A Game Backend: connect Supabase, pick the project, name the game |
 | A shop | The Game Backend plus their Xsolla keys |
 | Multiplayer rooms | The Game Backend plus a game server with their `CODEWRX_API_KEY` |

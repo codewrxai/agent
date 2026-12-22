@@ -88,6 +88,13 @@ bridge.
 `allowQueryParams`, `enableCustomOverlay`), the navigation-state contract and the `key={generation}` remount. Its
 `sceneUrl` is a scene URL of the build (§9).
 
+### Multiplayer
+
+Multiplayer on this game platform is Unity's own networking (Netcode for GameObjects, Unity Gaming Services, or any
+library the Unity project builds in). The toolkit's networked game server (`networking.md` §11.2) is not used here:
+UnityTemplate has no `server/` folder and no `npm run game-server`, and none is to be added. Player services and the
+room hand-over still come from the Discord Game Client (`game-client.md`), called through the bridge.
+
 ## 4. Add the package to a Unity project
 
 The package is public: **https://github.com/codewrxai/UnityToolkit**, folder `UnityToolkit/Packages/com.codewrx.webmessagebus`

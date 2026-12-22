@@ -11,15 +11,15 @@ docs). Multiplayer gameplay is in [`networking.md`](networking.md).
 
 ## 1. The rules (read these first)
 
-1. **Sign-in and up to five leaderboards need no setup.** While `"enabled"` is `true` (every starter ships it), every
-   game has CODEWRX sign-in with Discord, and simple leaderboards on CODEWRX Player Services, from the first time the
-   project opens. Never send the user to a panel, Supabase, Discord or any server to get them. Never ask for a Discord
+1. **Every starter ships with CODEWRX game services off: `"enabled": false`.** When the user asks for sign-in, a
+   leaderboard or any other CODEWRX online feature, **you** set it to `true` in `src/config/game-backend.json`. That
+   one edit is all the setup sign-in and up to five simple leaderboards need: once the file is saved, the App Builder
+   writes the game's key and makes the boards. Leave it `false` while the game uses none of them. Never send the user to a panel, Supabase, Discord or any server to get them. Never ask for a Discord
    Client ID, Client Secret, bot token or Supabase key for them.
 2. **`src/config/game-backend.json` is the only source of the game's online settings.** Never add an environment
    variable, a `.env` entry, a Vite `envPrefix` or a switch for sign-in or leaderboards, and never put client
    settings anywhere else. Its one switch is `enabled` (section 4). Every value in the file is public.
-3. **You edit only `defaultLeaderboards`**, plus `enabled` when the user asks to run their own services instead of
-   CODEWRX's. The App Builder and its **Game Services** panel write every other field. Never write `playerServices`,
+3. **You edit only `enabled` and `defaultLeaderboards`.** The App Builder and its **Game Services** panel write every other field. Never write `playerServices`,
    never reorder the fields, never remove one, and never add new ones.
 4. **Game code never creates boards, tables, products or grants.** Boards come from `defaultLeaderboards` or the
    Game Services panel, Game Backend tables from the panel's kit, and purchases are granted only by Xsolla's paid message.
@@ -27,8 +27,9 @@ docs). Multiplayer gameplay is in [`networking.md`](networking.md).
 5. **Send the user to the Game Services panel only for what needs a Game Backend**: more than 5 boards, Competitive
    boards, seasons or resets, cloud saves, profiles, who can play, a shop, multiplayer rooms or voice. Say which one
    the game needs and which panel section sets it up.
-6. **`gameClient` can be `null`.** Always check it before calling a part of the client.
-7. **Leave `"enabled": true` unless the user asks for their own services.** Never set it to `false` to "fix"
+6. **`gameClient` can be `null`**, and it is in every new game, because the services start off. Always check it before
+   calling a part of the client.
+7. **Once it is on, leave it on** unless the user asks to run their own services. Never set it to `false` to "fix"
    sign-in, a `null` `gameClient` or a missing board: `false` turns every CODEWRX game service off, sign-in included.
 
 ---
@@ -43,14 +44,16 @@ docs). Multiplayer gameplay is in [`networking.md`](networking.md).
 
 | The user wants… | You do | The user sets up |
 |---|---|---|
-| Discord sign-in | Use the client; the starter already shows the sign-in button. | Nothing |
-| A high-score board, or up to 5 boards | Write `defaultLeaderboards`, then post and read by `boardId`. | Nothing |
+| Discord sign-in | Set `"enabled": true`; the starter then shows its sign-in button. Use the client for anything more. | Nothing |
+| A high-score board, or up to 5 boards | Set `"enabled": true`, write `defaultLeaderboards`, then post and read by `boardId`. | Nothing |
 | More than 5 boards, Competitive boards, seasons or resets | Use the client's leaderboards part with the custom boards' IDs. | A Game Backend; boards in **Game Services ▸ Leaderboards** |
 | Cloud saves, profiles, who can play | Use the client's `saves`, `profile` or `access` part. | A Game Backend (**Game Services ▸ Supabase**) |
 | A shop or in-app purchases | Use the client's `shop` part. | A Game Backend plus their own Xsolla keys and products (**Game Services ▸ Shop**) |
 | Multiplayer rooms | The client's hand-over plus the toolkit's networking (`networking.md`). | A Game Backend plus a game server with their `CODEWRX_API_KEY` (**Game Services ▸ Multiplayer**) |
 | Voice rooms | The client's `voice` part. | All of the above plus their own Discord bot and Discord server |
 | A Discord Activity | See `game-client.md` *Sign-in*. | A Game Backend plus their own Discord application |
+
+Every row needs `"enabled": true` first. Set it yourself; never ask the user to.
 
 ---
 
@@ -60,7 +63,7 @@ Every starter ships this file:
 
 ```json
 {
-  "enabled": true,
+  "enabled": false,
   "version": 1,
   "gameId": null,
   "supabaseRef": null,
@@ -81,7 +84,7 @@ Every starter ships this file:
 
 | Field | Layer | Written by | You may edit | Meaning |
 |---|---|---|---|---|
-| `enabled` | CODEWRX (all of it) | the template; the App Builder adds `true` to an older file | **only when the user asks** for their own services | The one switch: `true` (default) or `false` (section 4). Always the first field. |
+| `enabled` | CODEWRX (all of it) | the template; the App Builder adds `true` to an older file | **yes**: `true` when the game needs a CODEWRX online feature; `false` only when the user asks for their own services | The one switch: `true` or `false` (section 4). Starters ship `false`. Always the first field. |
 | `version` | — | the template | no | Always `1`. |
 | `gameId` | Game Backend | Game Services panel | no | The game's ID in its Game Backend; `null` without one. |
 | `supabaseRef` | Game Backend | Game Services panel | no | The developer's Supabase project ref. |
@@ -94,8 +97,8 @@ Every starter ships this file:
 | `defaultLeaderboards` | CODEWRX | developer or you | **yes** | Up to 5 simple boards (section 7). |
 
 The client reads `enabled`, `gameId`, `supabaseUrl`, `publishableKey`, `gameServerUrl` and `playerServices`. The
-App Builder reads the rest. Before a Game Backend is set up, its fields are `null` / `[]` and the game still has
-sign-in and simple leaderboards. There is no `signInProvider` field any more (section 6).
+App Builder reads the rest. Before a Game Backend is set up, its fields are `null` / `[]` and, while
+`enabled` is on, the game still has sign-in and simple leaderboards. There is no `signInProvider` field any more (section 6).
 
 ---
 
@@ -105,21 +108,24 @@ sign-in and simple leaderboards. There is no `signInProvider` field any more (se
 "enabled": true
 ```
 
-The first field of the file, and the one switch for every CODEWRX game service. It is a boolean: only `false` turns
-the services off, and a missing or malformed value reads as on. The App Builder always writes it, and adds
-`"enabled": true` at the top of an older file the first time the project opens.
+The first field of the file, and the one switch for every CODEWRX game service. It is a boolean: only `true` turns
+the services on, and a missing or malformed value reads as off. **Every starter ships `false`**, so a new game has no
+CODEWRX services until it is set to `true`. The App Builder never turns it on or off by itself: in
+an older file without the field, add `"enabled": true` as the first field to turn the services on.
 
 | `enabled` | The game gets | The App Builder |
 |---|---|---|
-| `true` (default; every starter ships it) | CODEWRX sign-in with Discord, always. Up to 5 simple boards from `defaultLeaderboards`, with no setup. Extended services (custom leaderboards, saves, profiles, who can play, the Xsolla shop, multiplayer) once the developer sets up their own Supabase Game Backend and Xsolla account (sections 8 and 9). | Writes the game key, makes the boards, opens the **Game Services** panel and lists the project in **Settings ▸ Game Backends**. |
-| `false` | Nothing from CODEWRX: `gameClient` is `null`, the sign-in button is hidden and nothing is sent. The developer builds their own services. | Does nothing for the project: no game key is written, no boards are made (on open, on a save or before a publish), the ⋯ menu's **Game Services** row is disabled with *Off in src/config/game-backend.json*, the panel does not open (a `?backend=` link shows one notice naming the file), and the project is left out of **Settings ▸ Game Backends**. |
+| `true` | CODEWRX sign-in with Discord, always. Up to 5 simple boards from `defaultLeaderboards`, with no setup. Extended services (custom leaderboards, saves, profiles, who can play, the Xsolla shop, multiplayer) once the developer sets up their own Supabase Game Backend and Xsolla account (sections 8 and 9). | Writes the game key, makes the boards, opens the **Game Services** panel and lists the project in **Settings ▸ Game Backends**. |
+| `false` (every starter ships it) | Nothing from CODEWRX: `gameClient` is `null`, the sign-in button is hidden and nothing is sent. The developer builds their own services. | Does nothing for the project: no game key is written, no boards are made (on open, on a save or before a publish), the ⋯ menu's **Game Services** row is disabled with *Off in src/config/game-backend.json*, the panel does not open (a `?backend=` link shows one notice naming the file), and the project is left out of **Settings ▸ Game Backends**. |
 
 - **Off changes nothing else in the file.** `playerServices`, `defaultLeaderboards` and the Game Backend's fields
   stay as they are, unused.
-- **On again resumes everything** the next time the file is saved, with no reload: the key, the boards, the panel.
+- **Turning it on takes effect** the next time the file is saved, with no reload: the key, the boards, the panel.
 - **Extended services are reached only while it is on**, and they still need the developer's own Supabase and Xsolla
   accounts, exactly as before.
-- **For you:** leave it `true`. Set it to `false` only when the user asks to run their own sign-in, leaderboards or
+- **For you:** set it to `true` as soon as the user asks for sign-in, leaderboards or another CODEWRX online feature,
+  and say that you did. Leave it `false` in a game that needs none of them, and never turn it on unasked. Set it back
+  to `false` only when the user asks to run their own sign-in, leaderboards or
   backend instead of CODEWRX's, and tell them what it turns off. Never turn it off to "fix" sign-in, a `null`
   `gameClient` or a board that is not showing; section 10 has the real fixes.
 
@@ -127,8 +133,8 @@ the services off, and a missing or malformed value reads as on. The App Builder 
 
 ## 5. `playerServices`: written for you
 
-Ties the game to its CODEWRX account. It is `null` in every starter, and the App Builder writes it the first time the
-project opens:
+Ties the game to its CODEWRX account. It is `null` in every starter, and the App Builder writes it once
+`enabled` is on: when the file is saved, or when the project opens:
 
 ```json
 "playerServices": { "gameKey": "cwx-0a1b2c3d4e5f6g7h8i9j", "url": "https://codewrx.ai" }
@@ -143,9 +149,10 @@ project opens:
   hands one game's players and boards to another. A remix or imported project gets its own key on first open.
 - **Local and hosted are separate.** Each App Builder writes its own `url` and keeps its own players and boards.
 - **While it is `null`, the game has no online features**: `gameClient` is `null`, the sign-in button is hidden and
-  nothing is sent (unless a Game Backend gives the client its own `gameId`). The fix is to open the project in the
-  App Builder; it is never to edit the file.
-- **With `"enabled": false` the App Builder never writes it.** A key already in the file stays, unused.
+  nothing is sent (unless a Game Backend gives the client its own `gameId`). The fix is `"enabled": true` and the project
+  open in the App Builder; it is never to write this field.
+- **With `"enabled": false`, as in a new project, the App Builder never writes it.** A key already in the file stays,
+  unused.
 - **`null` is the right default.** A starter never ships a key.
 
 ---
@@ -157,7 +164,7 @@ setting to change it.
 
 | Settings | Client | Default sign-in button |
 |---|---|---|
-| `"enabled": false` | `null`; nothing is sent | hidden |
+| `"enabled": false` (a new project) | `null`; nothing is sent | hidden |
 | No `playerServices` yet, no Game Backend | `null`; nothing is sent | hidden |
 | `playerServices`, no Game Backend | The game key is the game ID; CODEWRX signs players in with Discord | shown |
 | `playerServices`, Game Backend | The backend's `gameId`; CODEWRX signs in, then a signed statement opens the backend's session (kit 9+) | shown |
@@ -167,10 +174,10 @@ setting to change it.
   `src/components/PlayerSignIn.tsx` (bottom right: *Sign in with Discord*, then the player's avatar with **High
   scores** and **Sign out**) while `usesCodewrxSignIn && gameClient !== null`. Don't rebuild these; use them.
 - **`signInProvider` is removed; the App Builder replaces it.** An older file's `signInProvider` (`"codewrx"` or
-  `"developer"`) is dropped the first time the App Builder reads the file, and `"enabled": true` is written at the
-  top. Never add it back. The developer's own Discord application no longer signs players in on the web.
-- `gameClient.ts` passes `signInProvider: "codewrx"` to `createGameClient` until the starters move to Discord Game
-  Client 3.2.0, which ignores the option. It is part of the template, not a setting: leave that line as it is.
+  `"developer"`) is ignored, and dropped the next time the App Builder writes the file. Such a file has no `enabled`,
+  so its services are off until you add `"enabled": true` at the top. Never add `signInProvider` back. The developer's own Discord application no longer signs players in on the web.
+- A game made before the starters moved to Discord Game Client 3.2.0 still passes `signInProvider: "codewrx"` in
+  `gameClient.ts`. Client 3.1.1 needs that line; from 3.2.0 on it is ignored and can be deleted.
 - A Discord Activity (`withDiscordActivity`, Game Backend only) still uses the developer's own Discord application; its
   Client ID, Client Secret and Activity URL mapping are under **Game Services ▸ Sign-in ▸ Advanced: Discord
   Activity**. See `game-client.md` *Sign-in*.
@@ -181,7 +188,8 @@ setting to change it.
 
 ## 7. Simple leaderboards: `defaultLeaderboards`
 
-The field you write. List up to 5 boards and the App Builder makes them on CODEWRX Player Services by itself.
+List up to 5 boards and the App Builder makes them on CODEWRX Player Services by itself, while `enabled` is on. The
+starters list one board but ship with `enabled` off, so set `"enabled": true` in the same edit.
 
 ### One entry
 
@@ -324,14 +332,14 @@ purchases* and *Go-live checklist*.
 
 | Situation | Say |
 |---|---|
-| You added sign-in or simple leaderboards | "Discord sign-in and the leaderboards are ready. There's nothing to set up: the App Builder makes the boards from `src/config/game-backend.json`." |
+| You added sign-in or simple leaderboards | "I turned on CODEWRX game services for this project. Discord sign-in and the leaderboards are ready, with nothing for you to set up: the App Builder makes the boards from `src/config/game-backend.json`." |
 | You changed `defaultLeaderboards` | Name the boards and their IDs, and say they appear in **Game Services ▸ Leaderboards** about a second after the file is saved. |
 | The game needs saves, profiles, who can play or custom boards | "This needs a Game Backend (your own Supabase, with an active plan): ⋯ menu → **Game Services** → **Supabase** → **Set up**." |
 | The game needs a shop | The above, then "add your Xsolla keys and products in **Game Services ▸ Shop**." |
 | The game needs multiplayer rooms | A Game Backend plus a game server with their `CODEWRX_API_KEY`, checked in **Game Services ▸ Multiplayer**. |
-| `gameClient` is `null` in the preview | If `"enabled"` is `false`: "CODEWRX game services are off for this project (`enabled` in `src/config/game-backend.json`)." Turn it on only if the user wants them back. Otherwise: "Open the project in the App Builder once; it gives the game its CODEWRX key." Never edit `playerServices`. |
-| The ⋯ menu's **Game Services** row is disabled | "`enabled` is `false` in `src/config/game-backend.json`, so CODEWRX game services are off. Set it to `true` to use them again." |
-| The user wants their own sign-in, leaderboards or backend instead of CODEWRX's | Set `"enabled": false`, and say it turns off CODEWRX sign-in, the simple boards and the **Game Services** panel for this project. |
+| `gameClient` is `null` in the preview | If `"enabled"` is `false`: "CODEWRX game services are off for this project (`enabled` in `src/config/game-backend.json`)." That is normal in a new project. Turn it on when the user wants sign-in, leaderboards or another CODEWRX online feature. If it is on: "Open the project in the App Builder once; it gives the game its CODEWRX key." Never edit `playerServices`. |
+| The ⋯ menu's **Game Services** row is disabled | "`enabled` is `false` in `src/config/game-backend.json`, so CODEWRX game services are off, as in every new project. I can turn them on for you." |
+| The user wants their own sign-in, leaderboards or backend instead of CODEWRX's | Keep or set `"enabled": false`, and say that means no CODEWRX sign-in, simple boards or **Game Services** panel for this project. |
 
 Never tell a user to create boards, set up Supabase, make a Discord application or edit `.env` for sign-in or
 simple leaderboards.

@@ -91,6 +91,13 @@ npm run lint
 WebGL. `WindowSceneViewer` keeps `UnitySceneViewer`'s props (`fullPage`, `gameMode`, `sceneUrl`, `auxiliaryData`,
 `allowQueryParams`, `enableCustomOverlay`), the navigation-state contract and the `key={generation}` remount.
 
+### Multiplayer
+
+Multiplayer on this game platform is whatever networking the game in `game/` bundles. The toolkit's networked game
+server (`networking.md` §11.2) is not used here: WindowTemplate has no `server/` folder and no `npm run game-server`,
+and none is to be added. Player services and the room hand-over still come from the Discord Game Client
+(`game-client.md`), called through the bridge.
+
 ## 4. The message contract and the handshake
 
 The contract is the one in `unity-engine-platform.md` §5 and `unreal-engine-platform.md` §4 — never a different one.

@@ -213,8 +213,9 @@ BabylonJS starter, exactly as before.
   `src/babylon/` replaced by `src/three/`, `src/phaser/`, `src/unreal/`, `src/unity/` or `src/window/`, plus
   `src/messaging/` (the shared message contract) and without the content installer, which belongs to the Babylon
   Toolkit runtime. PhaserTemplate has no Blender `content/` folder and takes its message contract from `@phaserjs-toolkit/next` instead of
-  `src/messaging/`; its networked sample runs on `@phaserjs-toolkit/next/networking` (Shared and Host / Client, no
-  dedicated server). WindowTemplate also carries the game page
+  `src/messaging/`; its networked sample runs on `@phaserjs-toolkit/next/networking`
+  (Shared, Host / Client and a dedicated server; the shared game server setup is `networking.md` §11.2).
+  WindowTemplate also carries the game page
   (`game/index.html`, `game/main.ts`) and the game-side bridge script `public/codewrx-bridge.js`. Each carries its own `SPEC.md`, and its game platform document says
   how to create a project from it, send a message each way and where the HUD goes: `three-js-platform.md`,
   `phaser-game-platform.md`, `unreal-engine-platform.md`, `unity-engine-platform.md`, `generic-game-platform.md`

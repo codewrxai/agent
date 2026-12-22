@@ -1,4 +1,4 @@
-# BabylonJS Game Platform (1.0.0)
+# BabylonJS Game Platform (1.1.0)
 
 **IMPORTANT. THIS DOCUMENT IS THE ENTRY POINT FOR THE BABYLONJS GAME PLATFORM — THE DEFAULT. READ IT FIRST ON ANY
 BABYLONJS PROJECT, THEN FOLLOW ITS ROUTES. IT CHANGES NO RULE OF THE DOCUMENTS IT ROUTES TO.**
@@ -41,7 +41,10 @@ Unity WebGL player is a different game platform (`unity-engine-platform.md`); ne
 
 The export is **served, never copied** into the web app: while developing, the exporter's dev server serves the export
 folder and the game loads the scene straight from it (`reference.md` › **Unity Is The 3D Asset Project — Scenes Are
-Served, Never Copied**, `unity-exporter-cli.md` §12).
+Served, Never Copied**, `unity-exporter-cli.md` §12). **The one exception is AppTemplate's own networked
+sample:** its few-kilobyte Network Arena export ships in `public/samples/network-arena/` so the starter's
+multiplayer sample and its dedicated server work with no Unity and no dev server (§10). A game's own levels are
+still served, never copied.
 
 ## 3. Create a project
 
@@ -160,7 +163,34 @@ Read the document for the task; each keeps its own rules unchanged.
 | React chrome, routing, the play route | `react-framework.md` |
 | UI design, HUD, menus | `ui-design-system.md` |
 | Multiplayer | `networking.md` |
+| The starter's networked sample and game server | §10, `networking.md` §11.2 |
 | Shader pre-warm, first-visit stutter | `prewarming-content.md` |
 | Gamepads | `html-gamepad.md` |
 | Examples, demos, starting points | `training-reference.md` |
 | Scaffolding a new project | `project-installer.md` |
+
+## 10. Networking in AppTemplate — the Network Arena and the game server
+
+AppTemplate ships the same game server setup as the three.js and Phaser starters (`networking.md` §11.2):
+`server/start-game-server.mjs`, `npm run game-server`, and a networked sample two tabs play together.
+
+- **The sample.** `/play?mode=NetworkGameMode` (development) or the online menu's **Join a room** opens
+  `src/babylon/classes/NetworkGameMode.ts`. It loads `public/samples/network-arena/arenalevel.gltf`; the scene's project
+  bundle (`networkarena.js`) auto-loads from beside it. It loads `@colyseus/sdk` only now, starts the `NetworkRunner`
+  (Shared; `&net=host|client`; `&net=dedicated`; `&token=` is read in development builds only), hides the stats
+  overlay until F8, and shows a lost or refused connection on the notice banner (`NetworkNoticeBanner`). The arena's
+  `ArenaLauncher` adopts that runner, sends WASD / arrow keys as input, spawns the players and despawns leavers;
+  `ArenaPlayer` moves them in `fixedUpdateNetwork`, and `NetworkTransform` replicates them.
+- **The dedicated server** is the game server's built-in Babylon path: the same scene, bundle and player container on
+  `NullEngine` with Havok. There is no session module and no `build:server`.
+- **The Unity source** is the exporter's **Network Arena** sample (`Samples~/NetworkArena` in
+  `com.babylontoolkit.editor`): import it (Package Manager › Babylon Toolkit › Samples › Network Arena › Import), run
+  **Babylon Toolkit › Samples › Build Network Arena** (`BuildNetworkArena.Build()` from a terminal), export the level
+  (`bt export_level`) and the player container (`bt export_prefab`), and replace every file in
+  `public/samples/network-arena/` together (`arenalevel.gltf`, `arenaplayer.gltf`, their `.bin` files and
+  `networkarena.js`), so the browser and the game server never run different versions. The 9.40.0 exporter needs
+  Unity 6000.7 or later to export the components (an older editor silently drops them), and the exporter package must
+  be installed normally or embedded: a `file:` reference to a package outside the project breaks the export's
+  TypeScript step (its typings are not found).
+- **Building your own:** author the networked level and prefabs in your companion project (`networking.md` §4.1),
+  keep your launcher adopting the session's runner (§11), and serve the export — never copy it (§2).
