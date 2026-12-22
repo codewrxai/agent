@@ -26,9 +26,9 @@ npm install @babylonjs/core @babylonjs/gui @babylonjs/loaders @babylonjs/materia
 | Game platform | Needs the bridge to be created | Its content comes from |
 |---|---|---|
 | ThreeJS | No — without it the scene is built in code, and a note above the chat box says so | Its Blender companion project, through `blender_setup` / `blender_project` / `blender_run_script` / `blender_serve` (`three-js-platform.md` §7) |
-| BabylonJS | No — without it the scene is built in code, and a note above the chat box says so | A Unity companion project, its models made in Blender, exported to glTF when the bridge is connected and reports a Unity CLI |
+| BabylonJS | No — without it the scene is built in code, and a note above the chat box says so | A Unity companion project, its models made in Blender, exported to glTF when the bridge is connected and reports a Unity CLI and a Unity Editor |
 | Phaser | No — never; it has no companion project and never waits on the bridge | The project itself: `SceneController` game modes and `ScriptComponent`s from `@phaserjs-toolkit/next` in `src/scripts/`, with generated art and sounds in `public/assets/generated/` and textures drawn in code (`phaser-game-platform.md`) |
-| Unity Engine | Yes, with a Unity CLI reported | A Unity companion project, its models made in Blender, built as a WebGL player |
+| Unity Engine | Yes, with a Unity CLI and a Unity Editor reported; the final web build also needs Web Build Support on a Unity 6 editor | A Unity companion project, its models made in Blender, built as a WebGL player |
 | Unreal Engine | Yes, with Unreal Engine 5.9 or newer reported | An Unreal companion project, its models made in Blender, packaged for Wasm |
 | Generic Engine | Yes, with the bridge enabled and a helper online — no engine is checked, because there is no companion project | The project itself: the game page in `game/` (PixiJS, a Phaser game brought from elsewhere, another engine's web export or plain canvas code), bridged by `public/codewrx-bridge.js` (`generic-game-platform.md`) |
 
@@ -38,7 +38,8 @@ npm install @babylonjs/core @babylonjs/gui @babylonjs/loaders @babylonjs/materia
 |---|---|
 | No paired helper online | Requires the Desktop Client Bridge — set it up to build companion projects |
 | The server's bridge is off | The Desktop Client Bridge is turned off on this server |
-| Unity (Unity Engine) | Unity isn't installed on this computer — install Unity and sign in |
+| Unity's command-line tool (Unity Engine) | Unity isn't ready on this computer — it needs a Unity Editor and Unity's command-line tool |
+| A Unity Editor (Unity Engine) | No Unity Editor on this computer — install one from the Unity Hub, with Web Build Support |
 | Unreal Engine 5.9+ (Unreal Engine) | No Unreal Engine 5.9+ found — install it from the Epic Games Launcher |
 
 `POST /api/projects` refuses the same creates with `409 BRIDGE_REQUIRED` and the same reason. Projects that already exist are never blocked, and an import is not gated. When a turn needs the bridge and its tools are absent, say that Unity / Unreal / Blender are not connected and how the user connects them (the cube icon in the chat box); never print commands as if they had run.
