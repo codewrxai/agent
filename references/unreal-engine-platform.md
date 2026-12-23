@@ -18,10 +18,23 @@ Settle the game platform first (`reference.md` › **Which game platform is this
 | `ui-design-system.md` | Where menus go, **Live HUD Values — ENFORCED**, **Per frame or not** |
 | `project-installer.md` | Picking the starter by game platform (UnrealTemplate for Unreal Engine WASM) |
 | The engine's own Wasm docs, `Engine/Platforms/Wasm/Docs/` in the engine install | `GettingStarted.md` (packaging), `PageContract.md` (page events, intro shell), `Deploy.md` (hosting headers), `Performance.md`, `SupportMatrix.md`, `Troubleshooting.md` |
-| The engine's agent skills, `Engine/Platforms/Wasm/Skills/` | `web-deploy`, `web-perf-hillclimb`, `web-texture-sets` |
+| The engine's agent skills, `Engine/Platforms/Wasm/Skills/` | `web-texture-sets` (when the game is for phones too — §8, Phones and tablets), `web-deploy` (before hosting), `web-perf-hillclimb` |
 
 The engine's documents and skills are the source of truth for the Wasm platform itself — this document points at
 them and never repeats them. What it adds is the web app, the bridge and the rules between them.
+
+**Read the engine before you state a limit — ENFORCED.** Never tell the user that Unreal's web export "can't" do
+something, or that a device is unsupported, before you have searched `Engine/Platforms/Wasm/` (`Docs/`, `Skills/`,
+`Source/Developer/WasmTargetPlatform/Public/WasmTargetSettings.h`) for it. A beginner has no way to know the answer is
+wrong. The mistake this rule comes from: a desktop-only package was handed over with "phones can't run it", while the
+engine ships a skill for exactly that.
+
+**Phones are the project's choice — always say which devices a build is for.** A plain `BuildCookRun -platform=Wasm` makes
+desktop (BC) textures only, and most phones refuse it. That is the default, and right for many games. Phones are a second
+cook (§8 › **Phones and tablets**, with its cost). Add it when the user asks for phones, tablets, iPhone, Android or "every
+device", or the project already has it; otherwise build for computers. When you hand over a build, say in one line which
+devices it runs on and that phones can be added, so a beginner knows the choice exists. codewrx's own Under Construction
+starter scene always has both.
 
 ---
 
@@ -341,7 +354,7 @@ arrive as numbers or `BigInt` and reads the heap through the module's current vi
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `AllowedOrigins` | empty | Origins of the pages allowed to embed the game, for example `+AllowedOrigins="http://localhost:5173"` (quoted: unquoted, the value is cut at `//`). Empty: only the game page's own origin. `*` allows any page and is **refused in Shipping builds**. An origin is `scheme://host[:port]`, no path. A subdomain pattern `scheme://*.domain` (for example `https://*.webcontainer-api.io`, no port) is honoured in Development packages only: at start-up the game resolves it against its real parent (`location.ancestorOrigins[0]`) and keeps only that exact origin; Shipping drops it like `*` |
+| `AllowedOrigins` | empty | Origins of the pages allowed to embed the game, for example `+AllowedOrigins="http://localhost:5173"` (quoted: unquoted, the value is cut at `//`). Empty: only the game page's own origin. `*` allows any page and is **refused in Shipping builds**. An origin is `scheme://host[:port]`, no path. A page that is not listed still shows the game, but only after the host page's wait for the bridge, and its buttons and messages do nothing. A subdomain pattern `scheme://*.domain` (for example `https://*.webcontainer-api.io`, no port) is honoured in Development packages only: at start-up the game resolves it against its real parent (`location.ancestorOrigins[0]`) and keeps only that exact origin; Shipping drops it like `*` |
 | `RequestTimeoutSeconds` | 5 | How long **Request Message** waits before `On Timeout` |
 | `bForwardLoadEvents` | true | Forward `ue-progress` / `ue-ready` / `ue-exit` / `ue-error` to the host (§4) |
 | `bHandleOpenLevelRequests` | true | Open levels on `bridge:open-level` and post `bridge:level-changed` (§8) |
@@ -493,9 +506,73 @@ Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project=<abs>/<Project>.uproject
     -archive -archivedirectory=<abs>/<OutputFolder> -unattended -utf8output
 ```
 
+This command is the **quick package**: Development, desktop textures only. Use it to try a change on the computer in
+front of you. The build you publish is Shipping: the same command with `-clientconfig=Shipping`.
+
 `UnrealToolkit/Tools/package-wasm.sh` holds this command for the test project (output `UnrealToolkit/Export/Wasm`;
 extra switches pass through, for example `-skipcook`). Package into an output folder of the Unreal side — **never
 inside the web app**. If you were told an Unreal project is read-only, never write into it or save an asset there.
+
+### Phones and tablets — optional (both texture sets)
+
+*Verified on UE 5.9 (2026-12-22): one site, tested in Chrome as a desktop, in Chrome with an Android phone's identity,
+and in WebKit with an iPhone's identity.*
+
+A GPU reads one family of compressed textures: desktop GPUs BC, phones and tablets ASTC (Apple's newer chips read both).
+There is no "iOS" or "Android" checkbox that adds the second family: **it is a second cook**, merged into the first.
+The engine's guide is `Engine/Platforms/Wasm/Skills/web-texture-sets/SKILL.md`; read it when anything here fails. The
+page then picks the set by itself: ASTC on a phone or tablet, BC on a desktop. A player downloads only their own set.
+
+**What it costs.** Measured on the Under Construction scene (one small level): about 1 more minute of packaging, and 21 MB
+more on the host (56 → 77 MB). A player downloads no more than before. Both grow with the game's textures: Epic gives about
+600 MB more on the host for its Lyra sample with the finest phone textures. The larger cost is work, not files: touch
+controls, a layout that fits a phone, a look at the phone renderer's picture, and phone memory and speed for a big level.
+
+**A companion project:** `codewrx unreal package --mobile` does all of it. **By hand**, three commands, always Shipping:
+
+```bash
+UAT="$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh"
+COMMON=(BuildCookRun "-project=<abs>/<Project>.uproject" -platform=Wasm -clientconfig=Shipping
+        -stage -pak -iostore -package -unattended -utf8output)
+"$UAT" "${COMMON[@]}" -build -cook                                       # 1. the game and the BC set
+"$UAT" "${COMMON[@]}" -skipbuild -cook -cookflavor=ASTC                  # 2. the ASTC set, same binaries
+"$UAT" "${COMMON[@]}" -skipbuild -skipcook -archive "-archivedirectory=<abs>/<OutputFolder>" \
+       "-WasmAddTextureSet=<abs>/<Project folder>/Saved/StagedBuilds/Wasm_ASTC"   # 3. both in one site
+```
+
+- Both cooks need the same settings: change an ini, then run all three again. `-cookflavor=+ASTC` does **not** cook both.
+- Packaging again without step 3 drops the phone set, with no error.
+- **Shipping, not Development:** an iPhone's browser closes the tab while it compiles a Development build.
+- **Check it:** the export's `index.html` has
+  `<meta name="ue-texture-sets" content="bc=texture-compression-bc;astc=texture-compression-astc">`, and its folder has
+  `Content/Paks/ASTC/`. In the browser console: `WEB_COMPAT texture set astc` or `bc`. `?textures=astc` on the game's own
+  page forces the phone set on a computer whose GPU has it (an Apple silicon Mac).
+
+**Settings for phones** — `[/Script/WasmTargetPlatform.WasmTargetSettings]`, in the project's
+`Platforms/Wasm/Config/WasmEngine.ini` (Project Settings › Platforms › Wasm). Each has a default that suits a large game:
+
+| Setting | Default | When to change it |
+|---|---|---|
+| `MobileDevices` | `Warn` | `Allow` once the game has touch controls or needs none: `Warn` shows "Phones and tablets are not supported". `Block` stops them before the download |
+| `MinDeviceMemoryGB` | 8 | Lower it for a small game: many phones report 4 and get a warning |
+| `IOSThreadingMode` | `SingleThreaded` | Leave it: threads make Safari close the tab |
+| `AndroidThreadingMode` | `Threaded` | Leave it |
+| `bIOSEnableSound`, `bAndroidEnableSound`, `bDesktopEnableSound` | `True` | `False` for a silent game: no audio thread, no "click for sound" |
+| `[/Script/Engine.InputSettings]` `DefaultTouchInterface` (`Config/DefaultInput.ini`) | two thumb joysticks on every phone | `None` when the game has nothing to steer or draws its own touch controls |
+
+**What a phone draws.** Phones always get the mobile **forward** renderer; the desktop you test on gets **deferred**. So
+look at the phone's picture on the computer before you hand over: `?tier=forward` on the game's own page. Known in 5.9:
+metal near a Reflection Capture can turn black in forward (turn on Project Settings › Rendering › Mobile › Clustered
+reflections, `r.Mobile.Forward.EnableClusteredReflections=True`, and cook again), and a shadow-casting spot light came
+out fully dark in our starter scene (its shadow is off in forward).
+
+**What the player needs.** Android: a current Chrome. iPhone and iPad: **iOS 26 or later** (older ones have no WebGPU;
+the page says so). On iOS 26.0.1 a game's own UMG interface does not draw, which Epic lists as fixed in 5.9.1
+(UE-419831); React HUDs are not affected. The host page must send COEP `require-corp` (§9) or no iPhone, and no Safari on a Mac, can start it.
+
+**Test phones without a phone**, then say what was tested and what was not: Chrome through `bt-cdp.mjs` with an Android
+user agent, touch and a phone's size; Safari on a Mac for Apple's engine. The iOS Simulator needs an iOS 26 runtime. A
+real phone needs HTTPS (or `adb reverse` for Android): `http://<LAN address>` is not a secure page.
 
 ### Serve — in place
 
@@ -568,7 +645,7 @@ an iframe **both** pages must be isolated (`Engine/Platforms/Wasm/Docs/Deploy.md
 
 | Where | Header or attribute |
 |---|---|
-| The web app (`vite.config.ts` in dev and preview; your host in production) | `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless` (or `require-corp`) |
+| The web app (`vite.config.ts` in dev and preview; your host in production) | `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`. **Never `credentialless` for an Unreal game:** Safari and every iPhone and iPad browser ignore it, the page is then not isolated, and the export stops with "can't run on this site". With `require-corp`, a picture or script from another host needs that host to send `Cross-Origin-Resource-Policy: cross-origin`, or CORS and a `crossorigin` attribute |
 | The frame (`src/unreal/system/frame.ts`, used by `viewer.tsx`) | `allow="cross-origin-isolated; fullscreen; gamepad; autoplay; loopback-network; local-network-access"` — the last two let a preview on another host (a WebContainer App Builder) frame an export on `localhost`; Chrome may ask the user for local network access once |
 | The export's host, every file | `Cross-Origin-Resource-Policy: cross-origin`, plus COOP / COEP on `index.html` and `sw.js`; byte ranges answered 206; no on-the-fly compression of containers, wasm or scripts; `Content-Type: application/wasm` for `.wasm`. On another origin than the page, also `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers: Content-Range` |
 
@@ -832,10 +909,16 @@ engine process).
 ### Package and serve
 
 ```bash
-codewrx unreal package           # Development Wasm build into <project>/Export/Wasm, then the module audit
+codewrx unreal package           # quick test: Development, desktop textures only, into <project>/Export/Wasm
+codewrx unreal package --release # to publish, for computers: Shipping, desktop textures
+codewrx unreal package --mobile  # to publish, for computers, phones and tablets: Shipping, both texture sets (§8)
 codewrx unreal serve start       # serve it in place; stop | status
 ```
 
+- **Publish a Shipping package:** `--release`, or `--mobile` when the project is for phones too (§8 has the cost; it fails
+  when the page ends up without the phone set). The result names the devices: pass that line on to the user. The
+  App Builder's `unreal_package` takes the same choices as `release: true` and `mobile: true`. An older `codewrx`
+  without these switches makes only the quick package: run `codewrx update`.
 - **Package** refuses up front when the engine has no Wasm platform (the §3 step 1 warning) or emscripten fails the
   SDK check (`RunUAT Turnkey -command=InstallSdk -platform=Wasm`; `WASM_EMSDK_ROOT` defaults to `~/emsdk`). Then it:
   - rewrites `MapsToCook` from every `.umap` under `Content/` — the start level (`GameDefaultMap`, else `Lvl_Start`)
@@ -887,7 +970,7 @@ one message and start no job.
 | `unreal_tools` | The editor's tools with exact names, schemas, access modes and tiers; filter with `toolset` |
 | `unreal_call` | One editor tool by exact name with a JSON `arguments` object; returns text and, for a capture, the image in the chat |
 | `blender_run_script` | Run a `bpy` script in headless Blender inside the Unreal project, to make its models (§8) |
-| `unreal_package` | Package a project for Wasm, then the module audit |
+| `unreal_package` | Package a project for Wasm, then the module audit. Without options: a quick test package for computers. `release: true` to publish for computers; `mobile: true` to publish for computers, phones and tablets (§8) — only when the user wants phones. Pass the result's `Devices:` line on to the user. An older Desktop Agent refuses both options and says how to update |
 | `unreal_serve` | `start`, `stop`, `status` the export server |
 | `bridge_job` | Wait on (up to 90 s per call), check or cancel a job — `create`, `build_level`, `run_script`, `editor start`, `switch`, `takeover` and `package` outlive the first wait |
 
@@ -905,6 +988,11 @@ list, build, save, capture; then package, serve, set `VITE_SCENE_BASE_URL` / `VI
       names the web app's origins, quoted (never `*` in Shipping) — in the App Builder, the App Builder's own origin.
 - [ ] Editor control runs through a companion project (§14): the MCP plugins are editor-only, `BlockedNames` lists the
       refused toolsets, `.mcp.json` sits in the local working folder only, and the package's module audit is clean.
+- [ ] A published build is Shipping, and the user was told which devices it runs on and that phones are optional.
+- [ ] Only when the project is for phones (§8, Phones and tablets): `ue-texture-sets` in its `index.html` names `bc` and
+      `astc`, and it was checked once as a phone (`?tier=forward`, an Android identity, Safari).
+- [ ] The web app sends COEP `require-corp`, never `credentialless` (§9): Safari on a Mac needs it too.
+- [ ] No limit was reported to the user without searching `Engine/Platforms/Wasm/Docs` and `Skills` for it first.
 - [ ] The export is served in place with the §9 headers — never copied into the web app.
 - [ ] Unreal runs **headless by default** (§14): no editor window unless the user asks to watch or to use their open
       editor; the user is told in one line which way it runs, and a level is replaced only with `overwrite` (asks first).
