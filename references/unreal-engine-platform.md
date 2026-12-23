@@ -576,8 +576,9 @@ real phone needs HTTPS (or `adb reverse` for Android): `http://<LAN address>` is
 
 ### Serve — in place
 
-The packaged folder is **served where it is**, never copied into `public/` or `src/` of the web app. The engine's
-server sends every header the game needs:
+By default the packaged folder is **served where it is**. It may also go into the web app's `public/` when the user wants
+a self-contained app: copy it again after each package, and the web app's host must then send the same headers. The
+engine's server sends every header the game needs:
 
 ```bash
 python3 <UE>/Engine/Platforms/Wasm/Build/Tools/web/serve.py --root <OutputFolder>/Wasm --port 8900
@@ -934,7 +935,7 @@ codewrx unreal serve start       # serve it in place; stop | status
     are exempt).
 - First package about **3.5 minutes** without the desktop SM5 renderer, warm about **1 minute** on this Mac; with all
   three renderers one took 8.5 minutes at low priority on a busy Mac. Save every changed level first.
-- **Serve** runs `serve.py` on `Export/Wasm` in place (never copied) — the project's UnrealToolkit copy
+- **Serve** runs `serve.py` on `Export/Wasm` in place — the project's UnrealToolkit copy
   (`Tools/serve.py`, which takes `--allow-origin`) when it has one, else the engine's — with every companion origin
   and, for a WebContainer pairing, the preview pattern as `--allow-origin`, on the first free port from
   **8900**, detached, recorded in `Saved/Bridge/serve.json` (the CLI and the helper share it; log
@@ -993,7 +994,7 @@ list, build, save, capture; then package, serve, set `VITE_SCENE_BASE_URL` / `VI
       `astc`, and it was checked once as a phone (`?tier=forward`, an Android identity, Safari).
 - [ ] The web app sends COEP `require-corp`, never `credentialless` (§9): Safari on a Mac needs it too.
 - [ ] No limit was reported to the user without searching `Engine/Platforms/Wasm/Docs` and `Skills` for it first.
-- [ ] The export is served in place with the §9 headers — never copied into the web app.
+- [ ] The export is served with the §9 headers, in place or from the web app's `public/`, as the user prefers.
 - [ ] Unreal runs **headless by default** (§14): no editor window unless the user asks to watch or to use their open
       editor; the user is told in one line which way it runs, and a level is replaced only with `overwrite` (asks first).
 - [ ] Levels are built headless from a scene file — `codewrx unreal build-level` / `unreal_project` `build_level` on a

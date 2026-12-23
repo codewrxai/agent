@@ -296,7 +296,8 @@ GameManager.EventBus.OnMessage("save:snapshot", (data, envelope) => {
 
 ## 7. Content — a Blender scene becomes the served GLB
 
-A ThreeJS game's scene is **a GLB exported from Blender, served, never copied** into the web app.
+A ThreeJS game's scene is **a GLB exported from Blender**. By default it is served from `content/export/`; it can also
+live in `public/` when the user wants that (below).
 
 1. **Build or change the scene in headless Blender 5.3 or newer** (`unity-blender-cli.md`; the `bt-blender` skill for
    models). `codewrx blender status` names the Blender the desktop agent uses; `codewrx blender install` adds one when
@@ -316,8 +317,10 @@ A ThreeJS game's scene is **a GLB exported from Blender, served, never copied** 
    `VITE_SCENE_BASE_URL` to that base, with a trailing slash. `src/pages/Home.tsx` builds scene URLs from it and falls
    back to `/scenes/`.
 
-Nothing from `content/export/` ever goes into `public/` or `src/`: a scene can be hundreds of megabytes, and a copy
-goes stale the moment Blender exports again.
+**Keeping GLBs in `public/`:** where the content lives is the user's choice. Put the GLBs in a folder such as
+`public/content/` and set `VITE_SCENE_BASE_URL` to `/content/`; the build then carries them. Do not use `public/scenes/`
+in development, because `vite-scene-content.ts` answers `/scenes/` first. Copy again after each export, and tell the user
+what the files add to the build.
 
 ### In the App Builder — Blender through the Desktop Client Bridge
 
@@ -353,8 +356,8 @@ first needed. The scene's content then comes from Blender in four steps:
    free port from 8950, recorded in `serve.json` in the project's `.bridge` folder) to the App Builder's preview and any
    local page; `status` and `stop` do what they say. Several projects can be served at once, each on its own port. Set
    `VITE_SCENE_BASE_URL` in the game's `.env` to that URL (with its trailing slash) and
-   load `<VITE_SCENE_BASE_URL><file>.glb`. Re-export and reload: the GLBs are **served, never copied** into the app.
-   For production, host the exports and point `VITE_SCENE_BASE_URL` at that host instead.
+   load `<VITE_SCENE_BASE_URL><file>.glb`. Re-export and reload: nothing needs copying.
+   For production, host the exports and point `VITE_SCENE_BASE_URL` at that host, or keep the GLBs in `public/` (§7).
 
 **No bridge, no Blender:** build the scene in code — three geometry, materials and lights created by the game mode —
 and tell the user that Blender content needs the Desktop Client Bridge (the **Set up** button, or the cube icon in the
@@ -405,7 +408,8 @@ report shows the gain.
 - [ ] Gameplay is a registered `SceneController` plus script components, each class imported once in
       `src/three/system/three.tsx`.
 - [ ] React and the game talk only through `GameManager.EventBus` (`OnMessage`, `PostMessage`, `Request`, `Reply`).
-- [ ] The scene is a Blender GLB in `content/export/`, served at `/scenes/` (or `VITE_SCENE_BASE_URL`) — never copied.
+- [ ] The scene is a Blender GLB in `content/export/`, served at `/scenes/` (or `VITE_SCENE_BASE_URL`), or is in `public/` because
+      the user wants it there.
       In the App Builder it is in the companion's `export` folder, served by `blender_serve`, or built in code with no bridge.
 - [ ] Menus are React; the HUD is ThreeJS-drawn or DOM, fed by one frame loop through refs; no per-frame value on the
       bus or in React state.

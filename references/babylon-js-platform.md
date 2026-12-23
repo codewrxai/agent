@@ -39,12 +39,11 @@ On this game platform Unity is the **3D asset editor**: it owns the levels and t
 into glTF. **The BabylonJS game platform never builds a Unity player** — no WebGL module, no `unity build`. Building a
 Unity WebGL player is a different game platform (`unity-engine-platform.md`); never mix the two in one project.
 
-The export is **served, never copied** into the web app: while developing, the exporter's dev server serves the export
-folder and the game loads the scene straight from it (`reference.md` › **Unity Is The 3D Asset Project — Scenes Are
-Served, Never Copied**, `unity-exporter-cli.md` §12). **The one exception is AppTemplate's own networked
-sample:** its few-kilobyte Network Arena export ships in `public/samples/network-arena/` so the starter's
-multiplayer sample and its dedicated server work with no Unity and no dev server (§10). A game's own levels are
-still served, never copied.
+**Where the export lives is the user's choice** (`reference.md` › **Unity Is The 3D Asset Project — Exported Content Goes Where The User Wants**):
+the exporter's dev server (the default while developing, `unity-exporter-cli.md` §12), the web project's
+`public/scenes/`, or the user's own hosting. AppTemplate's networked sample is an example of the second: its
+few-kilobyte Network Arena export ships in `public/samples/network-arena/`, so the starter's multiplayer sample and its
+dedicated server work with no Unity and no dev server (§10).
 
 ## 3. Create a project
 
@@ -208,4 +207,4 @@ AppTemplate ships the same game server setup as the three.js and Phaser starters
   scenes in development but fails to load them once built: copy the file from AppTemplate and add
   `toolkitGlobalsPlugin()` to its plugins.
 - **Building your own:** author the networked level and prefabs in your companion project (`networking.md` §4.1),
-  keep your launcher adopting the session's runner (§11), and serve the export — never copy it (§2).
+  keep your launcher adopting the session's runner (§11), and load the export from the place the user picked (§2).

@@ -308,7 +308,7 @@ function Home() {
    *
    * A game's OWN levels come from its Unity asset project: while developing, `sceneUrl` is the Unity
    * exporter's dev server (e.g. `https://localhost:4444/scenes/Level01.gltf`); for production it is the
-   * user's hosted copy (S3 / CDN / FTP). Never copy exported scene files into this web project
+   * user's hosted copy (S3 / CDN / FTP) or this project's own `public/scenes/`, as the user prefers
    * (`reference.md` → "Unity Is The 3D Asset Project").
    */
 

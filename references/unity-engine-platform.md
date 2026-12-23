@@ -380,7 +380,8 @@ graphics API (`graphicsApi`): `WebGPU`, or `OpenGLES3` on the fallback.
 
 ### Serving a build — in place
 
-The output folder is **served where it is**, never copied into `public/` or `src/` of the web app:
+By default the output folder is **served where it is**. It may also go into the web app's `public/` when the user wants a
+self-contained app: copy it again after each build, and the web app's host must then send the same headers.
 
 ```bash
 node UnityToolkit/Tools/serve-export.mjs                       # serves UnityToolkit/Export on http://localhost:8960
@@ -482,7 +483,7 @@ Settings are never changed.
 - [ ] The package was installed by the agent from https://github.com/codewrxai/UnityToolkit, pinned to a commit (§4);
       the `CodewrxBridge` WebGL template is selected and `AllowedOrigins` names the web app's origins (never `*` in a
       release player).
-- [ ] The build is served in place with the §8 headers — never copied into the web app.
+- [ ] The build is served with the §8 headers, in place or from the web app's `public/`, as the user prefers.
 - [ ] Every scene the game opens is in the build's scene list; scene URLs are `…/index.html?scene=<SceneName>`.
 - [ ] React and the game talk only through `GameManager.EventBus` (`OnMessage`, `PostMessage`, `Request`) and
       `WebMessageBus`; the page never calls C# by name.

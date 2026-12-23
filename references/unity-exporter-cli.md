@@ -1976,9 +1976,9 @@ mirror the on-disk layout in internals doc §13. Three shapes matter:
   subfolder of the export root. Use it to preview any level in the project without rebuilding the page.
 - **The raw asset URL is what a separate web project consumes.** Point the game's `sceneUrl` (or a BabylonJS
   `SceneLoader` / `SceneManager`) at `http://localhost:8888/scenes/<Name>.gltf` — or the `https://localhost:<securePort>/…`
-  form when the web app is served over HTTPS — to develop against a live Unity Editor. **Never copy the export
-  into the web project**; for production the user uploads the export folder to their own hosting (S3, CDN, FTP)
-  and `sceneUrl` points there (`reference.md` → "Unity Is The 3D Asset Project").
+  form when the web app is served over HTTPS — to develop against a live Unity Editor. For
+  production the user uploads the export folder to their own hosting (S3, CDN, FTP) and `sceneUrl` points there, or the
+  levels go into the web project's `public/scenes/` (`reference.md` → "Unity Is The 3D Asset Project").
 - A prefab/asset-container export written with an explicit `folder` lands outside `scenes/` — serve it from
   wherever it was written, e.g. `http://localhost:8888/containers/Crates.glb`.
 
