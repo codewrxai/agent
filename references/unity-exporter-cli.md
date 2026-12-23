@@ -1829,6 +1829,39 @@ unity command bt deploy --target "Production Repo" --confirm true --project-path
 
 Poll the real upload the same way, then check the destination URL in a browser.
 
+#### The same deploy without Unity: `codewrx deploy`
+
+`codewrx deploy` uploads any folder to Amazon S3 or an FTP server from a terminal: a Unity export, a Vite `dist`, a
+Unity Web build or an Unreal WASM build. It needs no Unity Editor, so it serves every game platform. Only new and
+changed files are uploaded, and files on the server are never deleted.
+
+**An agent runs a real deploy only when the user asked for that deploy. `--dry-run` is always safe:** it shows the
+plan with every file and writes nothing to the server.
+
+```bash
+codewrx deploy targets                               # targets in deploy.json, and whether a login is set
+codewrx deploy aws --target "Production" --dry-run   # S3: show the plan, write nothing
+codewrx deploy ftp --target "Production" --dry-run   # FTP: the same
+# Only when the user asked for this deploy:
+codewrx deploy aws --target "Production" --yes       # or: codewrx deploy ftp --target "Production" --yes
+```
+
+- **Targets.** It reads the same `deploy.json` as the exporter: in the current folder, else in `Assets/[Config]` of
+  the Unity project around it. Add `--folder ./dist` to upload another folder than the target's. Without a
+  `deploy.json`, pass the values as options.
+- **Logins.** The keys and passwords saved in Unity are not read. When a login is missing, ask the user to run
+  `codewrx deploy login aws` or `codewrx deploy login ftp` once in their own terminal and type the secret there. With
+  several targets, add `--target`; without a `deploy.json`, add `--bucket` or `--address`. Never ask for a secret in
+  chat, and never put one in a command or in `deploy.json`.
+- **Taking turns with `bt deploy`.** On S3 both use the same `checksum.json` in the bucket, so either one skips what
+  the other already uploaded. This does not hold for FTP: `codewrx deploy ftp` keeps its own `checksum.json` on the
+  server, and Unity's FTP window does not maintain it. After an upload from that window, `codewrx deploy ftp` sees
+  that the files are newer than its record and uploads them again (`changed on server` in the plan). Only a server that
+  reports no file times needs `--force` then.
+- **Content manifest.** Where `bt deploy` refuses a stale `content-manifest.json`, `codewrx deploy` rebuilds it and
+  then uploads it. A dry run reports this and changes no file.
+- **Every option:** `codewrx deploy --help`, then `codewrx deploy help aws` or `codewrx deploy help ftp`.
+
 ---
 
 ## 12. The development web server
