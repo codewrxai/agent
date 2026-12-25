@@ -249,8 +249,8 @@ The game server is the third of a game's three layers of online services (§16).
 - **State.** `/game-server/info` reports `codewrx: { state, validUntil, noticeEndsAt }`, `state` being `active`,
   `notice`, `refused`, `missingKey` or `unchecked`; with `?supabaseUrl=<url>` it adds `servesBackend: true|false`.
   It never lists the owner's backends and never carries the key or the pass. The start banner names the key state.
-- **Confirmed scores** travel with the server's pass (`x-codewrx-server-pass`) to the Game Backend; a score key is
-  only for game servers older than 3.0.
+- **Confirmed scores** travel with the server's pass (`x-codewrx-server-pass`) to the Game Backend; there is no
+  key to set up for them.
 
 > 🔴 **Never write a `games` list, `GAME_SERVER_GAMES` or Discord sign-in settings (`discordSignIn.*`,
 > `GAME_SERVER_DISCORD_SIGN_IN_ENABLED`, `GAME_SERVER_DISCORD_CLIENT_ID`, `GAME_SERVER_DISCORD_CLIENT_SECRET`,
