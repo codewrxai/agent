@@ -188,7 +188,8 @@ setting to change it.
 
 ## 7. Simple leaderboards: `defaultLeaderboards`
 
-List up to 5 boards and the App Builder makes them on CODEWRX Player Services by itself, while `enabled` is on. The
+Each board is a **top 10**: CODEWRX stores its ten best scores and nothing else, a platform limit with no setting. List
+up to 5 boards and the App Builder makes them on CODEWRX Player Services by itself, while `enabled` is on. The
 starters list one board but ship with `enabled` off, so set `"enabled": true` in the same edit.
 
 ### One entry
@@ -199,7 +200,7 @@ starters list one board but ship with `enabled` off, so set `"enabled": true` in
 | `name` | yes | 1 to 100 characters; what players see | — |
 | `sortOrder` | no | `"high"` (bigger ranks first) or `"low"` (smaller ranks first: times, strokes, moves) | `"high"` |
 | `scoreFormat` | no | `"number"`, or `"time"` (the score is in **milliseconds**) | `"number"` |
-| `keep` | no | `"best"`, `"latest"` or `"total"` (the sum of every post) | `"best"` |
+| `keep` | no | `"best"` or `"latest"`; `"total"` is refused (Game Backend boards only) | `"best"` |
 | `minimumScore`, `maximumScore` | no | a number or `null`; a post outside them is refused | no limit |
 
 Leave optional fields out when they are the default. Never write `kind` (simple boards are always Casual) or
@@ -211,16 +212,18 @@ Leave optional fields out when they are the default. Never write `kind` (simple 
 { "boardId": "high-score", "name": "High score" }
 { "boardId": "fastest-lap", "name": "Fastest lap", "sortOrder": "low", "scoreFormat": "time", "minimumScore": 20000 }
 { "boardId": "fewest-moves", "name": "Fewest moves", "sortOrder": "low", "minimumScore": 1 }
-{ "boardId": "coins-total", "name": "Coins collected", "keep": "total", "minimumScore": 0, "maximumScore": 1000 }
+{ "boardId": "coins-total", "name": "Coins collected", "minimumScore": 0 }
 { "boardId": "last-run", "name": "Latest run", "keep": "latest" }
 ```
+
+`coins-total` posts the running total the game keeps itself: a simple board cannot add up posts.
 
 A game with modes gets one board per mode, and each run posts to its mode's board (e.g. `chomp-arcade-high` and
 `chomp-rush-high`).
 
 ### The rules
 
-- **At most 5 entries.** A longer list is refused whole. More boards, Competitive boards, seasons and resets need a
+- **At most 5 entries.** A longer list is refused whole. More boards, more than 10 scores a board, running totals, Competitive boards, seasons and resets need a
   Game Backend (custom boards, made in **Game Services ▸ Leaderboards**).
 - **Unique IDs.** A duplicate is refused, and so is an ID a custom Game Backend board already uses.
 - **A bad entry blocks nothing.** It is reported by its ID in **Game Services ▸ Leaderboards** and the others are made.
@@ -230,8 +233,8 @@ A game with modes gets one board per mode, and each run posts to its mode's boar
 - **Renaming** (`name`) always applies.
 - **Rules** (`sortOrder`, `scoreFormat`, `keep`, limits) change only while the board has no scores. Otherwise the
   board keeps its rules and the panel says so; use a new `boardId` for new rules.
-- **Nothing is deleted.** A board taken out of the list keeps existing with its scores; the user archives it in
-  **Game Services ▸ Leaderboards**. A listed, archived board is shown again.
+- **Taking a board out of the list deletes nothing.** The user archives it in **Game Services ▸ Leaderboards**, which
+  deletes its scores. A listed, archived board is shown again, empty.
 - **`high-score` vs `high-scores`.** The starters list `high-score` (*High score*). CODEWRX also gives every game an
   automatic `high-scores` board (with an **s**), which is archived while it is empty and unlisted, so the list gets
   all 5 places. Use the ID in the list.
@@ -249,6 +252,8 @@ const boards = gameClient !== null ? leaderboards(gameClient) : null;
 const posted = await boards?.post("high-score", score, { level: 3 }); // metadata optional, at most 2 KB
 if (posted?.status === "ok" && posted.value.queued) {
   // Offline: kept on the device and sent later (next sign-in or boards.flushPendingScores()).
+} else if (posted?.status === "ok" && posted.value.rank === null) {
+  // Not in the top 10: nothing was stored. Say so; never show "#null" or "offline".
 } else if (posted?.status === "refused" && posted.reason === "signInRequired") {
   // A guest: keep their best on the device and invite them to sign in.
 }
@@ -256,7 +261,7 @@ if (posted?.status === "ok" && posted.value.queued) {
 // For a leaderboard screen (anyone may read):
 const top = await boards?.top("high-score", { limit: 10 });       // entries: { rank, playerId, displayName, avatarUrl, score, achievedAt }
 const near = await boards?.aroundMe("high-score");                // signed in
-const mine = await boards?.mine("high-score");                    // signed in; value null when no score
+const mine = await boards?.mine("high-score");                    // signed in; value null when not in the top 10
 ```
 
 - Every call answers `{ status: "ok", value }`, `{ status: "refused", reason }` or `{ status: "notSent" }`, and never
@@ -289,7 +294,14 @@ checks the plan, and keeps none of its players' data.
     application's Client ID and Secret, and the Activity URL mapping).
   - **Who can play**: *Anyone*, *Discord player* or *Discord Invite Only*.
   - **Players**: each player's saves, scores and purchases.
-  - **Leaderboards**: simple and custom boards, each marked with its home.
+  - **Leaderboards**: simple and custom boards, each marked with its home. Custom boards are made with **New board**, or
+    all at once with **Import boards** from a JSON file. When a game needs several custom boards, write that file for the
+    user, e.g. `server/game-backend-boards.json`, and tell them to import it:
+    `[{ "boardId": "fastest-lap", "name": "Fastest lap", "sortOrder": "low", "scoreFormat": "time", "reset": "weekly" }]`.
+    Only `boardId` and `name` are required; the other fields are `sortOrder` (`high`, `low`), `scoreFormat` (`number`,
+    `time`), `keep` (`best`, `latest`, `total`), `minimumScore`, `maximumScore`, `reset` (`never`, `daily`, `weekly`,
+    `monthly`, `manual`) and `kind` (`casual`, `competitive`), the first value being the default. Any other field is
+    refused. At most 200 boards a file; boards the game already has are left as they are.
   - **Shop**: section 9.
   - **Multiplayer**: checks the game server's address, for multiplayer rooms and voice.
   - **Use it in your game**: how to call the client from this project.
