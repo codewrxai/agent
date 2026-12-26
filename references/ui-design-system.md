@@ -11,6 +11,10 @@
 > have no frame loop. UI code that breaks either rule is not finished. Read **Live HUD Values — ENFORCED** and
 > **Per frame or not** below before writing or reviewing any UI.
 
+> **ENFORCED — Loader to splash.** The loader and the splash are one continuous screen: nothing jumps, resizes, blinks or
+> replays when one replaces the other, and progress never goes backwards. Read **Loader to splash — one continuous
+> screen** below before writing or reviewing either of them.
+
 ## Frontend Design Skills
 
 When enabled, use the `Babylon Toolkit Design Skill` for all user interface design, including things like:
@@ -106,25 +110,23 @@ z-index 1000   .page-viewer / .div-viewer container
 - Displayed while the lazy-loaded `BabylonMount` chunk downloads over the network
 - Replaced by the SplashScreen once the engine initializes
 
-**Design intent:** Minimal, branded, non-interactive. It should convey "the game is loading" with a sense of *downloading suspense* — something is coming, it is heavy, and it is worth waiting for. Think of a game's very first loading bar before the title screen even appears. Use the project's `babylon.png` logo and `spinner.png` (both copied to `/public/`) as the default branded assets.
+**Design intent:** Minimal, branded, non-interactive. It should convey "the game is loading" with a sense of *downloading suspense* — something is coming, it is heavy, and it is worth waiting for. It is the splash's opening frame, held still: same background, same logo in the same place, with the parts only the splash has left out. It normally shows **no progress** — React's `Suspense` reports none, so any bar here is invented and has to start over in the splash (**Loader to splash — one continuous screen** below). Use the project's `babylon.png` logo and `spinner.png` (both copied to `/public/`) as the default branded assets.
 
 **Customization example:**
 ```tsx
 // src/chrome/loading.tsx
+import babylonLogo from '../assets/babylon.png';
+import spinnerImage from '../assets/spinner.png';
+import './splash.css';
+
+/**
+ * The loader: the splash's own background and logo (the same CSS classes), without its bar. The logo therefore stays
+ * exactly in place when the splash takes over, and the splash's bar starts from 0.
+ */
 export function DefaultBabylonPreloader() {
   return (
-    <div style={{
-      position: 'fixed', inset: 0,
-      background: '#0d0d1a',
-      display: 'flex', flexDirection: 'column',
-      alignItems: 'center', justifyContent: 'center',
-      zIndex: 9999,
-    }}>
-      <img src="/babylon.png" alt="Loading" style={{ width: 120, marginBottom: 32 }} />
-      <img src="/spinner.png" alt="" className="spin" style={{ width: 48 }} />
-      <p style={{ color: '#8b5cf6', marginTop: 24, fontSize: 14, letterSpacing: 2 }}>
-        LOADING GAME ENGINE...
-      </p>
+    <div className="splash-screen splash-screen--loader" role="status" aria-label="Loading">
+      <img className="splash-logo" src={babylonLogo} width={180} height={208} alt="" />
     </div>
   );
 }
@@ -138,33 +140,27 @@ export { babylonLogo, spinnerImage };
 
 **File:** `src/chrome/splash.tsx` + `src/chrome/splash.css`
 
-**What it is:** The `SplashScreen` is the full-screen animated loading screen shown *inside* the `BabylonSceneViewer` while the engine initializes, the GLTF scene loads from CDN/S3, the physics engine starts, and the `SceneController.createScene()` method runs. It subscribes to `GameManager.EventBus.OnMessage("OnLoadProgress", ...)` (the scene download) and to `TOOLKIT.SceneManager.OnLoaderStatusObservable` (everything after the download — the asset preloader, then the shader compile) and shows live progress messages.
+**What it is:** The `SplashScreen` is the full-screen animated loading screen shown *inside* the `BabylonSceneViewer` while the engine initializes, the GLTF scene loads from CDN/S3, the physics engine starts, and the `SceneController.createScene()` method runs. It takes its status line, detail line and bar from `TOOLKIT.SceneManager.OnLoaderStatusObservable` (the whole load, from the download to the reveal), and shows the text of `GameManager.EventBus.OnMessage("OnLoadProgress", ...)` messages until the toolkit's first report.
 
 **When it appears:**
-- Immediately after the Babylon engine is created (replaces the preloader)
+- As soon as the viewer mounts (replaces the preloader, with nothing moving — **Loader to splash — one continuous screen**)
 - Covers the canvas at `z-index 9999` for the full duration of asset loading
 - Stays up until `TOOLKIT.SceneManager.WhenSceneReady(scene)` resolves: the asset preloader finished (terrains, skins, animations, navigation, water, ray tracing, probes, audio, video, post-processing), then the scene's shaders compiled, then the scene rendered a few smooth frames. `SceneController.scenePrewarmDurationMs` (default 2500 ms) is only the **minimum** time the splash stays up; `sceneReadyTimeoutMs` (default 120000 ms) is the upper bound after which it is hidden anyway. The `SceneController` then calls `TOOLKIT.SceneManager.HideSplashScreen()` for you
 
 **Progress message flow:**
 ```
-"Loading Scene ..."           ← framework emits via OnLoadProgress
-"Loading Scene 0%"            ← ImportMeshAsync progress
-"Loading Scene 42%"
-"Loading Scene 100%"          ← the scene file is in; from here the toolkit reports the real work
-"BUILDING SCENE 40%"          ← building meshes and materials (state 1) via SceneManager.OnLoaderStatusObservable
-"SETTING UP SCENE"            ← scene components, levels of detail, lights (state 2)
-"Preparing game world ..."    ← your custom messages via GameManager.PostProgressStatus()
-"Spawning enemies ..."
-"LOADING ASSETS 40%"          ← asset preloader (state 3) via SceneManager.OnLoaderStatusObservable
-"LOADING TERRAIN 45%"         ← a heavy system in the asset preloader (state 3)
-"COMPILING SHADERS 67%"       ← preparing scene view (state 4) via SceneManager.OnLoaderStatusObservable
-"STARTING SCENE"              ← every shader compiled, the last moment before the reveal
+"Loading Scene ..."           ← the scene viewer, via OnLoadProgress, before the toolkit's first report
+"Loading Scene 3%"            ← from here the toolkit reports the whole load, via SceneManager.OnLoaderStatusObservable
+"Loading Scene 15%"           ← download, build, setup, assets: 0-19 %
+"Compiling Shaders 42%"       ← 20-79 %
+"Optimizing Graphics 86%"     ← the PREWARM stage: 80-99 %
+"Ready 100%"                  ← the last moment before the reveal
 ```
 
-The runtime posts the loader status in upper case (like the engine.html loader); the default React splash converts it to sentence case. See *Loading progress you can show* below for every state.
+The detail line arrives in upper case (like the engine.html loader); the default React splash converts it to sentence case. The percent at the end of the status line is the bar's own value: strip it when the design shows the percent elsewhere. See *Loading progress you can show* below.
 
 **Design intent:** This is the full branded in-engine loading screen. It should feel like a AAA game intro — animated, atmospheric, building suspense. Use it to:
-- Show animated logo reveal
+- Bring the logo to life, starting from the loader's still pose (never a second reveal)
 - Show loading bar or percentage
 - Show rotating tips / lore text
 - Show a cinematic background image or looping video
@@ -176,46 +172,48 @@ The runtime posts the loader status in upper case (like the engine.html loader);
 import { useEffect, useState } from 'react';
 import GameManager from '../babylon/globals';
 import { SceneManager } from '@babylonjs-toolkit/next/scenemanager';
+import { babylonLogo } from './loading';
 import './splash.css';
 
-/** Scene download progress posted on GameManager.EventBus "OnLoadProgress". */
-type LoadProgressMessage = { message?: string; percent?: number; overallPercent?: number };
+/** What the splash reads from an "OnLoadProgress" message: its text. The bar follows the toolkit's overall progress only. */
+type LoadProgressMessage = { message?: string };
 
 /** TOOLKIT.ILoaderStatus from SceneManager.OnLoaderStatusObservable (null fields are unchanged since the last update). */
 type LoaderStatus = { status: string | null; details: string | null; progress: number | null; state: number };
 
 /**
  * Converts a progress fraction to the whole percent the bar shows (0..100). Progress is kept as this integer so
- * React skips the re-render when an update does not change what is shown — the download fires many updates a second.
+ * React skips the re-render when an update does not change what is shown.
  */
 const toShownPercent = (fraction: number): number => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
 function SplashScreen({ visible }: { visible: boolean }) {
-  const [message, setMessage] = useState<string>('Initializing...');
+  const [message, setMessage] = useState<string>('Loading Scene ...');
   const [details, setDetails] = useState<string>('');
   const [progressPercent, setProgressPercent] = useState<number>(0);
 
   useEffect(() => {
-    // the toolkit's scene build stages (Building scene, Setting up scene) take over the status line and bar once the scene file
-    // is in - without this flag the runtime only fills the detail line there, so a splash still showing its download percent
-    // never fights it
+    // the toolkit owns the status line and the bar for the whole load
     SceneManager.HostDefersSceneStatus = true;
-    let loaderState = -1;
-    // 1. the scene download (glTF + bin), until the toolkit posts its own stages (state 1 on)
+    let hasToolkitStatus = false;
+    // 1. text only, until the toolkit reports. Never the percent: the scene file's download reaches 100 long before the
+    //    load is done, so showing it makes the bar jump ahead and start over
     const onLoadProgress = (data: LoadProgressMessage): void => {
-      if (data == null || loaderState >= 1) return;
-      if (data.message != null) setMessage(data.message);
-      const percent: number | undefined = data.overallPercent ?? data.percent;
-      if (typeof percent === 'number' && isFinite(percent)) setProgressPercent(toShownPercent(percent / 100));
+      if (data?.message == null || hasToolkitStatus) return;
+      setMessage(data.message);
     };
-    // 2. everything after the download: building (1), setting up (2), the asset preloader (3), the shader compile (4).
-    //    progress is the fraction of the current state, so the bar starts over when data.state changes
+    // 2. the whole load, as one overall fraction: the bar only ever moves forward
     const onLoaderStatus = (data: LoaderStatus): void => {
       if (data == null) return;
-      if (typeof data.progress === 'number') loaderState = data.state;
-      if (data.status != null && data.status !== '') setMessage(data.status);
+      if (data.status != null && data.status !== '') {
+        hasToolkitStatus = true;
+        setMessage(data.status);
+      }
       if (data.details != null) setDetails(data.details);
-      if (typeof data.progress === 'number' && isFinite(data.progress)) setProgressPercent(toShownPercent(data.progress));
+      if (typeof data.progress === 'number' && isFinite(data.progress)) {
+        const reportedPercent: number = toShownPercent(data.progress);
+        setProgressPercent((shownPercent: number) => Math.max(shownPercent, reportedPercent));
+      }
     };
     GameManager.EventBus.OnMessage('OnLoadProgress', onLoadProgress);
     const loaderObserver = SceneManager.OnLoaderStatusObservable.add(onLoaderStatus);
@@ -229,9 +227,8 @@ function SplashScreen({ visible }: { visible: boolean }) {
 
   return (
     <div className="splash-screen">
-      <div className="splash-logo">
-        <img src="/babylon.png" alt="Game Logo" />
-      </div>
+      {/* the loader's logo: same class, same size attributes, no entrance animation */}
+      <img className="splash-logo" src={babylonLogo} width={180} height={208} alt="Game logo" />
       <div className="splash-progress-bar">
         {/* full width, scaled from the left (transform-origin: left in splash.css): progress never re-lays out the page */}
         <div className="splash-progress-fill" style={{ transform: `scaleX(${progressPercent / 100})` }} />
@@ -256,31 +253,152 @@ constructor(transform: BABYLON.TransformNode, scene: BABYLON.Scene, properties: 
 
 #### Loading progress you can show
 
-| Stage (state) | Status line (example) | Detail line (example) | Progress |
-| --- | --- | --- | --- |
-| Scene download (`OnLoadProgress`) | Loading Scene 45% | — | file percent |
-| Building the scene (1) | Building scene 40% | Downloading scene geometry · Building 1200 of 3908 meshes · Loading 120 of 177 textures | meshes built + textures loaded |
-| Setting up the scene (2) | Setting up scene | Creating scene components | full |
-| Asset preloader (3) | Loading assets 40% · Loading terrain 45% · Loading skins 20% · Loading animations · Loading navigation · Loading water · Loading ray tracing | Loading 12 of 25 assets (before any heavy system starts) · then the stage the system is waiting on, e.g. Loading terrain textures (steady, forward only) | one combined scene fraction |
-| Preparing scene view (4) | Compiling shaders 67% · then Starting scene | 140 of 210 shaders compiled · then All 210 shaders compiled | shader fraction (full at Starting scene) |
+| Headline (status line) | Bar | Subtitle (detail line, examples) |
+| --- | --- | --- |
+| Loading Scene | 0–19 % | Downloading game data · Building the world · Setting up the scene · Loading assets · Loading terrain |
+| Compiling Shaders | 20–79 % | Preparing shaders · Compiling 140 of 210 shaders |
+| Optimizing Graphics | 80–99 % | Warming up shaders · Preparing effects · Almost ready |
+| Ready | 100 % | — |
 
-**You have full creative freedom.** These are the states the runtime reports, and the default splash screens show
+It is one forward-only bar for the whole load, written by `TOOLKIT.SplashNarrator`, and it reads 100 % only at Ready. With
+`SceneManager.PrecompileShaders` off, Loading Scene has the whole bar.
+
+**You have full creative freedom.** These are the stages the runtime reports, and the default splash screens show
 them as a status line, a bar and a corner detail line. A custom splash may present them in any way that fits the
 design — different wording, layout, animation, illustration, a single combined bar, per-system indicators, or none
 of the raw text at all. Do give the player a sense of real progress during heavy loading: show something that moves
 with the load (a bar, stage names, counts), never an endless "please wait".
 
 **Where each value comes from:**
-- `GameManager.EventBus.OnMessage("OnLoadProgress", ...)` — the scene download (`message`, `percent` / `overallPercent`), plus your own `GameManager.PostProgressStatus()` messages.
-- `TOOLKIT.SceneManager.OnLoaderStatusObservable` — every `TOOLKIT.ILoaderStatus` after the download: `status` (status line), `details` (detail line), `progress` (0..1 fraction of the current state, or `null`) and `state` (the loading state: 1 building the scene, 2 setting up the scene, 3 asset preloader, 4 preparing scene view). Text arrives in upper case.
-- `TOOLKIT.SceneManager.HostDefersSceneStatus = true` — set it in a splash that hands its status line and bar to the toolkit once the scene file is in (the default engine.html and React splashes do) and stop showing the download percent after the first toolkit update with `state >= 1`. Without it the runtime posts only the detail line during states 1 and 2.
-- During the asset preloader the status line names one heavy system at a time (Terrain, Skins, Animations, Navigation, Water, Ray tracing) for at least 750 ms unless it completes; the bar is one weighted fraction of every heavy system in the scene. Small assets (light probes, audio, video, ordinary files) never get their own stage — they only count in "Loading n of m assets", which shows until the first heavy system starts.
+- `TOOLKIT.SceneManager.OnLoaderStatusObservable` — the whole load, as `TOOLKIT.ILoaderStatus`: `status` (status line), `details` (detail line), `progress` (0..1, or `null` when the update carries none) and `state` (the loading state). `progress` is the **overall** value, so it is the only number the bar needs. A runtime without `TOOLKIT.SplashNarrator` reports the fraction of the current `state` instead: update the toolkit, or give each state its own band of the bar — never let the bar start over.
+- `GameManager.EventBus.OnMessage("OnLoadProgress", ...)` — the scene file's download (`message`, `percent` / `overallPercent`) and your own `GameManager.PostProgressStatus()` text. On BabylonJS use its `message` before the toolkit's first report and **ignore its percent**. On the other game platforms `OnLoadProgress` is the one source: read its percent, and keep the highest value of the current load.
+- `TOOLKIT.SceneManager.HostDefersSceneStatus = true` — set it in a splash that gives its status line to the toolkit (the default engine.html and React splashes do). Without it the runtime posts only the detail line and the bar while the scene loads.
+- To reword the splash, change `TOOLKIT.SplashNarrator.STATUS_TEXT` / `SUBTITLE_TEXT`; never post your own loader status during the splash. A subtitle stays up at least 1.5 seconds.
 - For per-system indicators, subscribe to `TOOLKIT.LoadingProgress.OnProgressObservable` (`TOOLKIT.ILoadingJobProgress`: `title`, `stageLabel`, `jobProgress`, `groupProgress`, `sceneProgress`, `complete`) or read `TOOLKIT.LoadingProgress.GetSceneProgress(scene)` / `GetGroupProgress(scene, title)`; a terrain's own stages arrive on `TOOLKIT.TerrainBuilder.OnLoadProgressObservable` (`TOOLKIT.ITerrainLoadProgress`).
-- **Never let the splash look stuck.** A custom splash may show progress in any form and wording it likes, but it should always show *some* progress that keeps moving through every stage, not just the download. To keep that data arriving, keep `SceneManager.HostDefersSceneStatus = true`, both subscriptions (removed on cleanup) and the check that stops using `"OnLoadProgress"` once a toolkit update reports `state >= 1`, as in the example above. Without them the splash sits on "Loading Scene 100%" while the scene builds and sets up, which reads as a hang.
-- The page stays responsive for the whole load (the scene is built and set up in short slices), so the splash's own animation keeps running. Keep something visibly moving in every state, including the moments after a bar reaches 100% and the short hold on "Starting scene" while the last background work (GPU pipelines, particle pre-warm, LOD cross-fade materials) finishes before the reveal. **The splash's atmosphere is CSS, never a frame loop:** spinners, pulses, drifting particles, parallax layers, scanlines and shimmer are `@keyframes` on `transform` and `opacity`, which the compositor keeps playing even while a scene-build slice holds the main thread. A `requestAnimationFrame` loop or React state driving that motion stutters exactly when the load is heaviest and steals time from the load itself. Progress is event-driven: set it only when the whole percent shown changes (as the example above does) and draw the bar with `scaleX`, never `width` (**Per frame or not** below).
+- **Never let the splash look stuck.** A custom splash may show progress in any form and wording it likes, but it should always show *some* progress that keeps moving through every stage, not just the download. To keep that data arriving, keep `SceneManager.HostDefersSceneStatus = true` and both subscriptions (removed on cleanup), as in the example above. A splash that follows the scene download alone sits on "Loading Scene 100%" while the rest of the load runs, which reads as a hang.
+- The page stays responsive for the whole load (the scene is built and set up in short slices), so the splash's own animation keeps running. Keep something visibly moving in every state, including the moments after a bar reaches 100% and the short hold near the end while the last background work (GPU pipelines, particle pre-warm, LOD cross-fade materials) finishes before the reveal. **The splash's atmosphere is CSS, never a frame loop:** spinners, pulses, drifting particles, parallax layers, scanlines and shimmer are `@keyframes` on `transform` and `opacity`, which the compositor keeps playing even while a scene-build slice holds the main thread. A `requestAnimationFrame` loop or React state driving that motion stutters exactly when the load is heaviest and steals time from the load itself. Progress is event-driven: set it only when the whole percent shown changes (as the example above does) and draw the bar with `scaleX`, never `width` (**Per frame or not** below).
 - Game code can await the same gate the splash uses: `await TOOLKIT.SceneManager.WhenSceneReady(scene, timeoutMs)` resolves `true` when the scene really finished, `false` on timeout or disposal, and never rejects.
 
-* Important: The `preloader` and `splash screen` **SHOULD** look very similar if not the same. The only differene is the preloader should be less animated than the splash screen because it is the `React Suspense` or downloading state.
+#### Loader to splash — one continuous screen (ENFORCED)
+
+The loader (Layer 1) and the splash (Layer 2) are two React components, but the player must see **one** screen that
+starts still and comes alive. This holds on every game platform, for the default chrome and for any redesign.
+
+**What the player must never see**
+
+| Seen at the handoff | Usual cause |
+| --- | --- |
+| The bar shows some progress, drops to zero and starts again | A decorative sweep before the first real value; a bar in the loader; two progress sources on one bar; a bar that restarts at each loading stage |
+| The bar flashes full, then empties | The scene file's download percent reaching 100 before the overall progress begins |
+| The logo jumps, resizes or pops in a second time | Different layout or size rules in the two screens; an entrance animation in the splash |
+| The background changes or blinks | Different backgrounds; an image only the splash loads; a blank page before React draws |
+| Everything shifts a few pixels during the load | A status or detail line with no reserved height; an image with no `width` / `height`; a scrollbar appearing |
+
+**The result is fixed; the technique is yours.** Any design is allowed — a full scene, a metaphor from the game's world,
+no logo at all — as long as the handoff is invisible. Choose one way to handle progress:
+
+- **The loader shows none (the default choice).** It shows only that the game is loading: a word, a pulse, pellets
+  lighting in turn. The splash's progress then starts at 0. Right for nearly every game, because `Suspense` reports nothing.
+- **The splash continues the loader's.** Only when the loader has a *real* measured value. Hand that value over, start the
+  splash's bar from it and map the rest of the load onto what is left of the bar.
+
+**Techniques that work** (use the ones the design needs)
+
+- **Draw the shared parts once.** One component or one set of CSS classes for the background, the stage and the logo, used
+  by both files. Two copies of the same layout drift apart at the next redesign.
+- **Reserve the splash's space in the loader.** When the stage is centred, a bar that appears pushes the logo up. Render the
+  splash-only parts in the loader with `visibility: hidden`, or place the logo so that nothing else affects it.
+- **Start the splash's motion from the loader's pose.** Hold shared elements in the loader at the first keyframe of their
+  splash animation (or leave both still), so the motion begins where the loader stopped. New elements may fade in; shared
+  ones have no entrance.
+- **Give every image its `width` and `height`, and every text line a fixed height.** Long text ends in an ellipsis; it does
+  not wrap and push.
+- **Load the splash's first-frame images in the loader too**, and keep them small. An image that arrives after the handoff
+  is a blink.
+- **Paint the background before React does** (the starters set a class on `<html>` in `index.html` for `/play`).
+- **Clip the loading screens** (`overflow: hidden`). On BabylonJS, Babylon's own loading screen can sit behind the splash
+  with a logo wider than a phone, which gives the page scrollbars: `[id^="babylonjsLoadingDiv"] { overflow: hidden; }`.
+
+**Progress rules for the bar**
+
+- Keep the highest value shown: `setPercent((shown) => Math.max(shown, reported))`.
+- Before the first real value show 0, with life elsewhere in the scene (a character moving, a glow, blinking lettering). An
+  indeterminate bar that slides or fills is progress to the player, and it snaps back.
+- **A level switch is a new load**: the splash covers the game at once and its progress starts at 0 again. A splash that
+  stays mounted between loads resets its value while it is hidden, never while it is on screen.
+- Reduced motion removes the decoration, not the progress.
+
+**Prove it — record a real load.** Two screenshots cannot show a jump that lasts one frame. Run this with the installed
+[`bt-cdp.mjs`](https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/bt-cdp.mjs), on desktop and at
+phone width, once for a first load and once for a level switch (which has no loader), with the project's own selectors:
+
+```js
+import { launchChrome, openPage } from "<reference>/references/scripts/bt-cdp.mjs";
+
+const PORT = 9391;
+const START_URL = "http://localhost:5173/";      // the page the player starts the game from
+const PLAY_BUTTON = ".play-button";              // the control that opens /play
+const LOADER = ".splash-screen--loader";         // the loader's root
+const SPLASH = "#xbabylonjsSplashScreen";        // the splash's root
+const SHARED = [".splash-logo"];                 // every element both screens show
+const PROGRESS = '[role="progressbar"]';         // carries aria-valuenow
+
+const chrome = await launchChrome({ port: PORT });
+try {
+  const page = await openPage({ port: PORT, url: START_URL, width: 1440, height: 900 });
+  // Installed in every new document, so it also records when entering /play reloads the page (the starters' default).
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const frames = window.__handoffFrames = [];
+    const sample = () => {
+      const splash = document.querySelector(${JSON.stringify(SPLASH)});
+      const loader = document.querySelector(${JSON.stringify(LOADER)});
+      const root = splash ?? loader;
+      if (root == null) {
+        window.__handoffEnded = frames.some((frame) => frame.screen === "splash");   // some splashes unmount when done
+      } else {
+        const boxes = ${JSON.stringify(SHARED)}.map((selector) => {
+          const box = root.querySelector(selector)?.getBoundingClientRect();
+          return box == null ? "missing" : [box.x, box.y, box.width, box.height].map(Math.round).join(",");
+        });
+        const documentRoot = document.documentElement;
+        const shownValue = splash?.querySelector(${JSON.stringify(PROGRESS)})?.getAttribute("aria-valuenow");
+        const splashStyle = splash != null ? getComputedStyle(splash) : null;
+        const isHidden = splashStyle != null && (splashStyle.display === "none" || splashStyle.visibility === "hidden");
+        window.__handoffEnded = isHidden;
+        frames.push({
+          screen: splash != null ? "splash" : "loader",
+          boxes: boxes.join(" | "),
+          percent: shownValue == null ? null : Number(shownValue),   // null: an indeterminate bar, which is fake progress
+          hasScrollbar: documentRoot.clientWidth < innerWidth || documentRoot.clientHeight < innerHeight,
+          isHidden,
+        });
+      }
+      requestAnimationFrame(sample);
+    };
+    sample();
+  })()` });
+  await page.navigate(START_URL);
+  await page.waitFor(`!!document.querySelector(${JSON.stringify(PLAY_BUTTON)})`);
+  await page.evaluate(`document.querySelector(${JSON.stringify(PLAY_BUTTON)}).click()`);
+  await page.waitFor("window.__handoffEnded === true", 60000);
+  const frames = JSON.parse(await page.evaluate("JSON.stringify(window.__handoffFrames.filter((frame) => !frame.isHidden))"));
+  const lastLoader = frames.filter((frame) => frame.screen === "loader").at(-1);
+  const firstSplash = frames.find((frame) => frame.screen === "splash");
+  const percents = frames.filter((frame) => frame.screen === "splash").map((frame) => frame.percent);
+  console.log("loader seen:      ", lastLoader != null);
+  console.log("nothing moved:    ", lastLoader?.boxes === firstSplash.boxes, lastLoader?.boxes, "->", firstSplash.boxes);
+  console.log("starts at 0:      ", percents[0] === 0);
+  console.log("only goes forward:", percents.every((percent, index) => index === 0 || percent >= percents[index - 1]));
+  console.log("no scrollbar:     ", frames.every((frame) => !frame.hasScrollbar));
+  await page.close();
+} finally {
+  chrome.kill();
+}
+```
+
+Every line must print `true`. A bar carried over from the loader starts at the loader's value instead of 0. "Loader seen:
+false" means the code was already loaded: open a fresh page, or the handoff was not tested. Then look at the frames
+around the handoff: a colour, an opacity or an image that changes there is a blink the numbers do not show.
 
 ---
 
@@ -761,6 +879,8 @@ the loop stops with it and no flag is needed.
 - [ ] Menus, pause / settings / results screens, the splash, the preloader and the landing page run no frame loop
       (a real-time hero excepted, and it stops off-screen and at rest). Search them for `requestAnimationFrame`,
       `useFrameLoop`, `setInterval` and animation-library ticks; motion there is CSS.
+- [ ] When I touched the loader or the splash, the recorded load passes every line of **Loader to splash — one continuous
+      screen**: nothing both screens show moved, and progress only went forward.
 - [ ] When the project has gamepad support, every menu, page, dialog and overlay I wrote or changed is a navigable
       surface driven by the pad alone, and its button prompts swap pad glyphs and keyboard keys by CSS on `data-input`
       (`html-gamepad.md`).

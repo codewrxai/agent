@@ -736,23 +736,24 @@ export default function Play() {
 
 ### Loading progress you can show
 
-`DefaultBabylonPreloader` covers the React Suspense download; the splash inside `BabylonSceneViewer` then shows the scene loading states below, from `GameManager.EventBus` `"OnLoadProgress"` (scene download) and `TOOLKIT.SceneManager.OnLoaderStatusObservable` (everything after). The splash stays up until `TOOLKIT.SceneManager.WhenSceneReady(scene)` resolves; `scenePrewarmDurationMs` is only its minimum.
+`DefaultBabylonPreloader` covers the React Suspense download and shows no progress; the splash inside `BabylonSceneViewer` then shows the stages below. Its bar follows one source only, the overall progress on `TOOLKIT.SceneManager.OnLoaderStatusObservable`; `GameManager.EventBus` `"OnLoadProgress"` gives it text until the toolkit's first report, never a percent. The splash stays up until `TOOLKIT.SceneManager.WhenSceneReady(scene)` resolves; `scenePrewarmDurationMs` is only its minimum.
 
-| Stage (state) | Status line (example) | Detail line (example) | Progress |
-| --- | --- | --- | --- |
-| Scene download (`OnLoadProgress`) | Loading Scene 45% | — | file percent |
-| Building the scene (1) | Building scene 40% | Downloading scene geometry · Building 1200 of 3908 meshes · Loading 120 of 177 textures | meshes built + textures loaded |
-| Setting up the scene (2) | Setting up scene | Creating scene components | full |
-| Asset preloader (3) | Loading assets 40% · Loading terrain 45% · Loading skins 20% · Loading animations · Loading navigation · Loading water · Loading ray tracing | Loading 12 of 25 assets (before any heavy system starts) · then the stage the system is waiting on, e.g. Loading terrain textures (steady, forward only) | one combined scene fraction |
-| Preparing scene view (4) | Compiling shaders 67% · then Starting scene | 140 of 210 shaders compiled · then All 210 shaders compiled | shader fraction (full at Starting scene) |
+**ENFORCED — the loader and the splash are one continuous screen.** Nothing both of them show moves, resizes, blinks or replays when the splash takes over, and progress never goes backwards (`ui-design-system.md` › **Loader to splash — one continuous screen**).
 
-**You have full creative freedom.** These are the states the runtime reports, and the default splash screens show
+| Headline (status line) | Bar | Subtitle (detail line, examples) |
+| --- | --- | --- |
+| Loading Scene | 0–19 % | Downloading game data · Building the world · Setting up the scene · Loading assets · Loading terrain |
+| Compiling Shaders | 20–79 % | Preparing shaders · Compiling 140 of 210 shaders |
+| Optimizing Graphics | 80–99 % | Warming up shaders · Preparing effects · Almost ready |
+| Ready | 100 % | — |
+
+**You have full creative freedom.** These are the stages the runtime reports, and the default splash screens show
 them as a status line, a bar and a corner detail line. A custom splash may present them in any way that fits the
 design — different wording, layout, animation, illustration, a single combined bar, per-system indicators, or none
 of the raw text at all. Do give the player a sense of real progress during heavy loading: show something that moves
 with the load (a bar, stage names, counts), never an endless "please wait".
 
-Full details and the example splash handler: [`ui-design-system.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/ui-design-system.md), section *Loading progress you can show*.
+Full details and the example splash handler: [`ui-design-system.md`](https://raw.githubusercontent.com/codewrxai/agent/main/references/ui-design-system.md), sections *Loading progress you can show* and *Loader to splash — one continuous screen*.
 
 ## Next Configuration File
 
